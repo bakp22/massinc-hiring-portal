@@ -86,7 +86,7 @@ massinc-hiring-portal/
 The public form (`POST /massinc/v1/applications`) runs three checks, in this order, before anything is saved or emailed. The code is in `inc/BotProtection.php`.
 
 1. **Honeypot.** A hidden "website" field that people never see. If it is filled in, the bot gets a normal-looking success reply, but nothing is saved and no email is sent. Always on.
-2. **Rate limit.** At most **5 attempts per IP address per hour**. Every attempt counts, including rejected ones. The 6th gets HTTP 429 and the form shows "Please wait N minutes and try again." Always on. To change it, use the `massinc_application_rate_limit` filter (the number of attempts; `0` turns the limit off) and the `massinc_application_rate_window` filter (seconds).
+2. **Rate limit.** At most **20 attempts per IP address per hour**. Every attempt counts, including rejected ones. The 21st gets HTTP 429 and the form shows "Please wait N minutes and try again." Always on. To change it, use the `massinc_application_rate_limit` filter (the number of attempts; `0` turns the limit off) and the `massinc_application_rate_window` filter (seconds).
 3. **Cloudflare Turnstile.** An "are you human?" check, usually invisible. It is **off until both keys are set**.
 
 ### Turning Turnstile on

@@ -16,6 +16,9 @@ class Test_Bot_Protection extends WP_UnitTestCase {
 
     const IP = '203.0.113.10';
 
+    /** Submissions allowed per IP per hour when nothing changes the limit. */
+    const DEFAULT_LIMIT = 20;
+
     // Cloudflare's published test keys.
     const SITE_KEY   = '1x00000000000000000000AA';
     const SECRET_KEY = '1x0000000000000000000000000000000AA';
@@ -163,8 +166,8 @@ class Test_Bot_Protection extends WP_UnitTestCase {
 
     // ------------------------------------------------------------- rate limit
 
-    public function test_sixth_submission_from_one_ip_in_an_hour_gets_429() {
-        for ($i = 1; $i <= 5; $i++) {
+    public function test_21st_submission_from_one_ip_in_an_hour_gets_429() {
+        for ($i = 1; $i <= self::DEFAULT_LIMIT; $i++) {
             $this->assertSame(201, $this->submit()->get_status(), "Submission {$i} should be accepted.");
         }
         $this->announced = [];
@@ -175,12 +178,12 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $this->assertSame('massinc_rate_limited', $response->get_data()['code']);
         $this->assertStringContainsString('try again', $response->get_data()['message']);
         $this->assertGreaterThan(0, (int) $response->get_headers()['Retry-After']);
-        $this->assertSame(5, $this->count_rows('massinc_applications'));
+        $this->assertSame(self::DEFAULT_LIMIT, $this->count_rows('massinc_applications'));
         $this->assertSame([], $this->announced);
     }
 
     public function test_rate_limit_is_per_ip() {
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= self::DEFAULT_LIMIT; $i++) {
             $this->submit();
         }
         $this->assertSame(429, $this->submit()->get_status());
@@ -206,7 +209,7 @@ class Test_Bot_Protection extends WP_UnitTestCase {
     }
 
     public function test_forwarded_for_header_is_ignored_by_default() {
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= self::DEFAULT_LIMIT; $i++) {
             // A bot can send any X-Forwarded-For it likes.
             $_SERVER['HTTP_X_FORWARDED_FOR'] = "192.0.2.{$i}";
             $this->submit();
@@ -335,7 +338,7 @@ class Test_Bot_Protection extends WP_UnitTestCase {
     public function test_checks_run_honeypot_then_rate_limit_then_turnstile() {
         $this->turn_on_turnstile();
         $this->siteverify_replies(200, ['success' => true]);
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= self::DEFAULT_LIMIT; $i++) {
             $this->submit(['cf-turnstile-response' => 'token']);
         }
         $GLOBALS['minc_test_siteverify_requests'] = [];

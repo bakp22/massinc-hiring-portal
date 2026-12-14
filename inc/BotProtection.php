@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
  * 1. Honeypot: a hidden field people never see. If it has a value, a bot
  *    filled it in; the bot gets a reply that looks like success, but nothing
  *    is saved or sent.
- * 2. Rate limit: at most 5 attempts per IP address per hour (filterable).
+ * 2. Rate limit: at most 20 attempts per IP address per hour (filterable).
  *    Every attempt that gets this far counts, even one later rejected.
  * 3. Cloudflare Turnstile, only when both MASSINC_TURNSTILE_SITE_KEY and
  *    MASSINC_TURNSTILE_SECRET_KEY are set (constant or env var). The form
@@ -22,7 +22,7 @@ class BotProtection {
     /** Name of the hidden honeypot field in the form. */
     const HONEYPOT_FIELD = 'website';
 
-    const RATE_LIMIT_MAX    = 5;
+    const RATE_LIMIT_MAX    = 20;
     const RATE_LIMIT_WINDOW = 3600; // seconds
 
     const RATE_LIMIT_PREFIX = 'minc_rate_';
@@ -191,7 +191,7 @@ class BotProtection {
          * Most submissions allowed from one IP address per window. 0 turns
          * the limit off.
          *
-         * @param int $max Default 5.
+         * @param int $max Default 20.
          */
         $max = (int) apply_filters('massinc_application_rate_limit', self::RATE_LIMIT_MAX);
         /**
