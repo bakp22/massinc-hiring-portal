@@ -30,6 +30,21 @@ $wrapper_attributes = get_block_wrapper_attributes([
     'data-endpoint' => esc_url(rest_url('massinc/v1/applications')),
 ]);
 
+// Cloudflare Turnstile ("are you human?" check), only when its keys are set.
+$turnstile_site_key = \MassINC\BotProtection::turnstile_enabled()
+    ? \MassINC\BotProtection::turnstile_site_key()
+    : '';
+if ($turnstile_site_key) {
+    // Cloudflare asks that this script is loaded from their URL, unversioned.
+    wp_enqueue_script(
+        'massinc-turnstile',
+        \MassINC\BotProtection::TURNSTILE_SCRIPT_URL,
+        [],
+        null,
+        ['in_footer' => true, 'strategy' => 'defer']
+    );
+}
+
 $job_meta = array_filter([
     $job->get('location'),
     $job->get('employment_type'),
@@ -135,6 +150,15 @@ $upload_fields = [
             <p class="massinc-field-hint"><?php echo $required_fields['sample_url'] ? 'Add at least one link, even if you also upload samples.' : 'Optional — share links to your work.'; ?></p>
             <p class="massinc-field-error" hidden></p>
         </div>
+
+        <?php if ($turnstile_site_key) : ?>
+            <div class="massinc-field massinc-turnstile" data-field="turnstile">
+                <div class="cf-turnstile"
+                     data-sitekey="<?php echo esc_attr($turnstile_site_key); ?>"
+                     data-action="application"></div>
+                <p class="massinc-field-error" hidden></p>
+            </div>
+        <?php endif; ?>
 
         <div class="massinc-submit-group">
             <p class="massinc-confirmation-note" hidden>

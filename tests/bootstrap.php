@@ -64,4 +64,11 @@ function _minc_test_rate_limit() {
 }
 tests_add_filter('massinc_application_rate_limit', '_minc_test_rate_limit');
 
+/**
+ * Keep Turnstile off in tests even if a developer has its keys in their
+ * wp-env config or .env. test-bot-protection.php turns it on where needed.
+ */
+tests_add_filter('massinc_turnstile_site_key', '__return_empty_string');
+tests_add_filter('massinc_turnstile_secret_key', '__return_empty_string');
+
 require $_tests_dir . '/includes/bootstrap.php';

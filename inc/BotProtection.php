@@ -13,6 +13,10 @@ defined('ABSPATH') || exit;
  *    is saved or sent.
  * 2. Rate limit: at most 5 attempts per IP address per hour (filterable).
  *    Every attempt that gets this far counts, even one later rejected.
+ * 3. Cloudflare Turnstile, only when both MASSINC_TURNSTILE_SITE_KEY and
+ *    MASSINC_TURNSTILE_SECRET_KEY are set (constant or env var). The form
+ *    shows the widget and sends its token; we check the token with
+ *    Cloudflare and reject the submission if Cloudflare can't be reached.
  */
 class BotProtection {
     /** Name of the hidden honeypot field in the form. */
@@ -22,6 +26,11 @@ class BotProtection {
     const RATE_LIMIT_WINDOW = 3600; // seconds
 
     const RATE_LIMIT_PREFIX = 'minc_rate_';
+
+    const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+    /** Form field the Turnstile widget puts its token in. */
+    const TURNSTILE_FIELD = 'cf-turnstile-response';
 
     /**
      * Run every check for a submission.
@@ -41,7 +50,132 @@ class BotProtection {
             return $limited;
         }
 
+        $turnstile = self::verify_turnstile($request->get_param(self::TURNSTILE_FIELD));
+        if (is_wp_error($turnstile)) {
+            self::blocked('turnstile', $request);
+            return $turnstile;
+        }
+
         return null;
+    }
+
+    public static function turnstile_site_key() {
+        /**
+         * Turnstile site key (public, shown in the page).
+         *
+         * @param string $key Default: MASSINC_TURNSTILE_SITE_KEY constant or env var.
+         */
+        return trim((string) apply_filters(
+            'massinc_turnstile_site_key',
+            Notifications::get_env('MASSINC_TURNSTILE_SITE_KEY', '')
+        ));
+    }
+
+    public static function turnstile_secret_key() {
+        /**
+         * Turnstile secret key (private, used to check tokens).
+         *
+         * @param string $key Default: MASSINC_TURNSTILE_SECRET_KEY constant or env var.
+         */
+        return trim((string) apply_filters(
+            'massinc_turnstile_secret_key',
+            Notifications::get_env('MASSINC_TURNSTILE_SECRET_KEY', '')
+        ));
+    }
+
+    /**
+     * Turnstile is on only when both keys are set. With just one, the form
+     * would either show a widget nobody checks or demand a token it can't
+     * get, so it stays off and the mistake is logged.
+     */
+    public static function turnstile_enabled() {
+        $site   = self::turnstile_site_key() !== '';
+        $secret = self::turnstile_secret_key() !== '';
+        if ($site !== $secret) {
+            self::log(sprintf(
+                'Turnstile is OFF: %s is set but %s is not. Set both to turn it on.',
+                $site ? 'MASSINC_TURNSTILE_SITE_KEY' : 'MASSINC_TURNSTILE_SECRET_KEY',
+                $site ? 'MASSINC_TURNSTILE_SECRET_KEY' : 'MASSINC_TURNSTILE_SITE_KEY'
+            ));
+        }
+        return $site && $secret;
+    }
+
+    /**
+     * Check a Turnstile token with Cloudflare. Tokens work only once.
+     *
+     * @param mixed $token The form's cf-turnstile-response value.
+     * @return true|\WP_Error True if Turnstile is off or the token is good.
+     */
+    public static function verify_turnstile($token) {
+        if (!self::turnstile_enabled()) {
+            return true;
+        }
+
+        $token = is_string($token) ? trim($token) : '';
+        // Cloudflare tokens are at most 2048 characters.
+        if ($token === '' || strlen($token) > 2048) {
+            return self::turnstile_error();
+        }
+
+        $body = [
+            'secret'   => self::turnstile_secret_key(),
+            'response' => $token,
+        ];
+        $ip = self::client_ip();
+        if ($ip !== '') {
+            $body['remoteip'] = $ip;
+        }
+
+        $response = wp_remote_post(self::TURNSTILE_VERIFY_URL, [
+            'timeout' => 5,
+            'body'    => $body,
+        ]);
+
+        // Fail closed: if we can't get an answer, the submission doesn't go through.
+        if (is_wp_error($response)) {
+            self::log('Turnstile check failed, could not reach Cloudflare: ' . $response->get_error_message());
+            return self::turnstile_unavailable();
+        }
+        $status = (int) wp_remote_retrieve_response_code($response);
+        $result = json_decode((string) wp_remote_retrieve_body($response), true);
+        if ($status !== 200 || !is_array($result) || !isset($result['success'])) {
+            self::log(sprintf('Turnstile check failed, unexpected reply from Cloudflare (HTTP %d).', $status));
+            return self::turnstile_unavailable();
+        }
+
+        if ($result['success'] === true) {
+            return true;
+        }
+
+        $codes = isset($result['error-codes']) && is_array($result['error-codes']) ? $result['error-codes'] : [];
+        // These mean our setup is wrong or Cloudflare had a problem, not the visitor.
+        if (array_intersect($codes, ['missing-input-secret', 'invalid-input-secret', 'internal-error'])) {
+            self::log('Turnstile check failed, Cloudflare error: ' . implode(', ', $codes));
+            return self::turnstile_unavailable();
+        }
+
+        return self::turnstile_error();
+    }
+
+    private static function turnstile_error() {
+        return new \WP_Error(
+            'massinc_turnstile_failed',
+            "We couldn't confirm you're not a robot. Please complete the security check and submit again.",
+            ['status' => 400]
+        );
+    }
+
+    private static function turnstile_unavailable() {
+        return new \WP_Error(
+            'massinc_turnstile_unavailable',
+            "We couldn't run the security check just now. Please wait a minute and submit again.",
+            ['status' => 503]
+        );
+    }
+
+    private static function log($message) {
+        error_log('[MassINC Hiring Portal] ' . $message);
     }
 
     /**
