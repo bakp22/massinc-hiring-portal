@@ -1,6 +1,7 @@
 ( function () {
 	var MAX_BYTES = 10 * 1024 * 1024;
 	var MAX_LINKS = 5;
+	var EMAIL_MATCH_DELAY_MS = 500;
 	var ALLOWED_EXTENSIONS = [ 'pdf', 'docx' ];
 	var EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -170,6 +171,7 @@
 		var summary = block.querySelector( '.massinc-form-error-summary' );
 		var submit = block.querySelector( '.massinc-submit' );
 		var emailInput = form.elements.applicant_email;
+		var confirmEmailInput = form.elements.confirm_email;
 		var confirmation = block.querySelector( '.massinc-confirmation-note' );
 		var files = {};
 
@@ -224,6 +226,57 @@
 			addLink.hidden = sampleLinks().length >= MAX_LINKS;
 		} );
 
+		var confirmEmailField = fieldFor( 'confirm_email' );
+		var confirmEmailError = confirmEmailField.querySelector(
+			'.massinc-field-error'
+		);
+		var emailMatchTimer;
+
+		function emailConfirmationError( email, confirmEmail ) {
+			if ( ! confirmEmail ) {
+				return 'Please confirm your email address.';
+			}
+			if ( email && email.toLowerCase() !== confirmEmail.toLowerCase() ) {
+				return "Email addresses don't match.";
+			}
+			return '';
+		}
+
+		function updateEmailMatch( event ) {
+			clearTimeout( emailMatchTimer );
+			var email = emailInput.value.trim();
+			var confirmEmail = confirmEmailInput.value.trim();
+			var message = emailConfirmationError( email, confirmEmail );
+			if ( message === confirmEmailError.textContent ) {
+				return;
+			}
+
+			// Clear corrections immediately. Leave required-field errors to submit.
+			if ( ! message || ! confirmEmail ) {
+				setFieldError( confirmEmailField, '' );
+				return;
+			}
+			if ( event.type === 'blur' ) {
+				setFieldError( confirmEmailField, message );
+				return;
+			}
+
+			setFieldError( confirmEmailField, '' );
+			if (
+				EMAIL_PATTERN.test( email ) &&
+				EMAIL_PATTERN.test( confirmEmail )
+			) {
+				emailMatchTimer = setTimeout( function () {
+					setFieldError( confirmEmailField, message );
+				}, EMAIL_MATCH_DELAY_MS );
+			}
+		}
+
+		[ emailInput, confirmEmailInput ].forEach( function ( input ) {
+			input.addEventListener( 'input', updateEmailMatch );
+			input.addEventListener( 'blur', updateEmailMatch );
+		} );
+
 		emailInput.addEventListener( 'input', function () {
 			var value = emailInput.value.trim();
 			confirmation.hidden = ! EMAIL_PATTERN.test( value );
@@ -260,6 +313,17 @@
 				);
 			} else {
 				setFieldError( fieldFor( 'applicant_email' ), '' );
+			}
+
+			clearTimeout( emailMatchTimer );
+			var confirmationError = emailConfirmationError(
+				email,
+				confirmEmailInput.value.trim()
+			);
+			if ( confirmationError ) {
+				fail( 'confirm_email', confirmationError );
+			} else {
+				setFieldError( confirmEmailField, '' );
 			}
 
 			var phoneInput = form.elements.phone;
@@ -421,6 +485,7 @@
 			body.append( 'first_name', form.elements.first_name.value.trim() );
 			body.append( 'last_name', form.elements.last_name.value.trim() );
 			body.append( 'applicant_email', emailInput.value.trim() );
+			body.append( 'confirm_email', confirmEmailInput.value.trim() );
 			body.append( 'phone', form.elements.phone.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
 			files.resume.forEach( function ( file ) {

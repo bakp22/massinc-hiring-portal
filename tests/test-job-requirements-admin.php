@@ -23,11 +23,13 @@ class Test_Job_Requirements_Admin extends WP_UnitTestCase {
 
     private function submit($job_id, array $params = [], array $files = []) {
         $request = new WP_REST_Request('POST', '/massinc/v1/applications');
+        $email = $params['applicant_email'] ?? 'taylor@example.com';
         $request->set_body_params(array_merge([
             'job_id' => $job_id,
             'first_name' => 'Taylor',
             'last_name' => 'Test',
-            'applicant_email' => 'taylor@example.com',
+            'applicant_email' => $email,
+            'confirm_email' => $email,
         ], $params));
         $request->set_file_params($files);
         return rest_get_server()->dispatch($request);
