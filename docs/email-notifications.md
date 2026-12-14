@@ -2,7 +2,7 @@
 
 The MassINC Hiring Portal sends transactional emails through the **Resend Emails API** (`https://api.resend.com/emails`).
 
-By default, two email triggers fire automatically whenever a new application is created (`massinc_application_submitted`):
+By default, two email triggers fire automatically once a new application and all its attachments have been saved (`massinc_application_submitted`, fired by `Application::announce_submitted()` from the submission route; `Application::create()` on its own sends nothing):
 
 1. **`application_submitted_applicant`** — Confirmation email sent to the candidate upon completing their application.
 2. **`application_submitted_staff`** — Separate confirmation/update email sent to MassINC employers/hiring staff notifying them that `{{applicant_name}}` has applied to `{{job_title}}`.

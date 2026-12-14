@@ -31,8 +31,23 @@ tests_add_filter('muplugins_loaded', '_minc_manually_load_plugin');
  */
 $GLOBALS['minc_test_http_requests'] = [];
 
+/**
+ * Cloudflare Turnstile's siteverify is faked the same way: each request is
+ * kept in $GLOBALS['minc_test_siteverify_requests'], and the reply is
+ * whatever the test put in $GLOBALS['minc_test_siteverify_reply'] (a
+ * response array or a WP_Error). With no reply set, the request fails.
+ */
+$GLOBALS['minc_test_siteverify_requests'] = [];
+$GLOBALS['minc_test_siteverify_reply'] = null;
+
 function _minc_block_external_http($preempt, $args, $url) {
     $host = (string) wp_parse_url($url, PHP_URL_HOST);
+
+    if ($host === 'challenges.cloudflare.com') {
+        $GLOBALS['minc_test_siteverify_requests'][] = ['url' => $url, 'args' => $args];
+        return $GLOBALS['minc_test_siteverify_reply']
+            ?? new WP_Error('minc_test_http_blocked', 'No fake Turnstile reply set for this test: ' . $url);
+    }
 
     if ($host === 'api.resend.com') {
         $GLOBALS['minc_test_http_requests'][] = ['url' => $url, 'args' => $args];
@@ -53,5 +68,22 @@ function _minc_block_external_http($preempt, $args, $url) {
     return $preempt;
 }
 tests_add_filter('pre_http_request', '_minc_block_external_http', 10, 3);
+
+/**
+ * Many tests submit several applications in a row from the same (CLI) IP.
+ * Lift the per-IP rate limit for them; test-bot-protection.php removes this
+ * filter to test the real limit.
+ */
+function _minc_test_rate_limit() {
+    return 1000;
+}
+tests_add_filter('massinc_application_rate_limit', '_minc_test_rate_limit');
+
+/**
+ * Keep Turnstile off in tests even if a developer has its keys in their
+ * wp-env config or .env. test-bot-protection.php turns it on where needed.
+ */
+tests_add_filter('massinc_turnstile_site_key', '__return_empty_string');
+tests_add_filter('massinc_turnstile_secret_key', '__return_empty_string');
 
 require $_tests_dir . '/includes/bootstrap.php';

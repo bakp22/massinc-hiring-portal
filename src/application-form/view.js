@@ -173,7 +173,29 @@
 		var emailInput = form.elements.applicant_email;
 		var confirmEmailInput = form.elements.confirm_email;
 		var confirmation = block.querySelector( '.massinc-confirmation-note' );
+		// Only present when Cloudflare Turnstile is turned on (see render.php).
+		var turnstileWidget = block.querySelector( '.cf-turnstile' );
 		var files = {};
+
+		function turnstileToken() {
+			if ( ! turnstileWidget ) {
+				return '';
+			}
+			if ( window.turnstile ) {
+				return window.turnstile.getResponse( turnstileWidget ) || '';
+			}
+			var input = turnstileWidget.querySelector(
+				'[name="cf-turnstile-response"]'
+			);
+			return input ? input.value : '';
+		}
+
+		// A token works only once, so get a fresh one after a failed submit.
+		function resetTurnstile() {
+			if ( turnstileWidget && window.turnstile ) {
+				window.turnstile.reset( turnstileWidget );
+			}
+		}
 
 		function fieldFor( name ) {
 			return form.querySelector( '[data-field="' + name + '"]' );
@@ -380,6 +402,17 @@
 				setFieldError( fieldFor( 'sample_url' ), '' );
 			}
 
+			if ( turnstileWidget ) {
+				if ( ! turnstileToken() ) {
+					fail(
+						'turnstile',
+						'Please complete the security check. If it doesn’t appear, reload the page.'
+					);
+				} else {
+					setFieldError( fieldFor( 'turnstile' ), '' );
+				}
+			}
+
 			if ( firstInvalid ) {
 				var focusable = firstInvalid.querySelector(
 					'input:not([type="hidden"])'
@@ -488,6 +521,14 @@
 			body.append( 'confirm_email', confirmEmailInput.value.trim() );
 			body.append( 'phone', form.elements.phone.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
+			// Honeypot: always empty for people (see render.php).
+			body.append(
+				'minc_contact_pref',
+				form.elements.minc_contact_pref.value
+			);
+			if ( turnstileWidget ) {
+				body.append( 'cf-turnstile-response', turnstileToken() );
+			}
 			files.resume.forEach( function ( file ) {
 				body.append( 'resume', file );
 			} );
@@ -530,9 +571,11 @@
 						showConfirmation( result.body );
 						return;
 					}
+					resetTurnstile();
 					showServerError( result.body, result.status );
 				} )
 				.catch( function () {
+					resetTurnstile();
 					summary.textContent =
 						"We couldn't reach the server. Check your connection and try again.";
 					showSummary();

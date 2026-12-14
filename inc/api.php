@@ -203,6 +203,12 @@ class API {
     }
 
     public static function submit_application(\WP_REST_Request $request) {
+        // Spam and bot checks come first: nothing is saved or emailed unless they pass.
+        $blocked = BotProtection::screen($request);
+        if ($blocked) {
+            return $blocked;
+        }
+
         $first_name = $request->get_param('first_name');
         $last_name  = $request->get_param('last_name');
         $email      = trim($request->get_param('applicant_email'));
@@ -291,6 +297,9 @@ class API {
             Application::delete($application_id);
             return $saved;
         }
+
+        // Emails go out only now, after everything above has been saved.
+        Application::announce_submitted($application_id);
 
         return new \WP_REST_Response([
             'status'         => 'submitted',
