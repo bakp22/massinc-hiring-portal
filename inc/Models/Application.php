@@ -180,17 +180,34 @@ class Application extends Model {
             return false;
         }
 
-        $insert_id = (int) $wpdb->insert_id;
+        // No `massinc_application_submitted` here: the submission isn't
+        // complete until its attachments are saved too. See announce_submitted().
+        return (int) $wpdb->insert_id;
+    }
+
+    /**
+     * Announce a fully saved submission (application row and its attachments),
+     * which sends the applicant and staff emails. Call it only once nothing
+     * else about the submission can fail, so no email goes out for an
+     * application that is then rolled back.
+     *
+     * @param int $id
+     * @return bool False if the application doesn't exist.
+     */
+    public static function announce_submitted($id) {
+        $application = self::get_by_id($id);
+        if (!$application) {
+            return false;
+        }
 
         /**
-         * Fires immediately after a new application record is created.
+         * Fires once a new application and all its attachments are saved.
          *
-         * @param int   $insert_id   The newly created application ID.
-         * @param array $insert_data The sanitized application data inserted into the database.
+         * @param int   $id   The application ID.
+         * @param array $data The application row as stored in the database.
          */
-        do_action('massinc_application_submitted', $insert_id, $insert_data);
-
-        return $insert_id;
+        do_action('massinc_application_submitted', $application->get_id(), $application->to_array());
+        return true;
     }
 
     /**

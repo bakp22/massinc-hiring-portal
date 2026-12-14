@@ -343,6 +343,7 @@ if (in_array('--live', $argv_list, true)) {
     $job_id       = Job::create(['title' => 'Software Engineering Fellow', 'location' => 'Boston, MA']);
     $candidate_id = Candidate::create(['first_name' => 'Test', 'last_name' => 'Applicant', 'email' => $to_email, 'phone' => '617-555-0199']);
     $app_id       = Application::create(['job_id' => $job_id, 'candidate_id' => $candidate_id]);
+    Application::announce_submitted($app_id);
 
     $logs = Notifications::get_recent_logs(10);
     echo "Live Resend test complete for Application #{$app_id}.\n";
@@ -411,6 +412,8 @@ $application_id = Application::create([
     'job_id'       => $job_id,
     'candidate_id' => $candidate_id,
 ]);
+// The submission route announces an application once its files are saved.
+Application::announce_submitted($application_id);
 
 assert_true(count($GLOBALS['http_requests']) === 3, 'Dispatches 1 candidate confirmation + 2 employer/staff notification requests via Resend');
 assert_true($GLOBALS['http_requests'][0]['url'] === 'https://api.resend.com/emails', 'Posts to Resend Emails API endpoint');
@@ -469,6 +472,7 @@ $app_id_2 = Application::create([
     'job_id'       => $job_id,
     'candidate_id' => $candidate_id,
 ]);
+Application::announce_submitted($app_id_2);
 
 assert_true(count($GLOBALS['http_requests']) === 1, 'Respects template enabled/disabled toggle saved in options');
 $custom_req = $GLOBALS['http_requests'][0]['body'];
@@ -499,6 +503,7 @@ $app_id_3 = Application::create([
     'job_id'       => $job_id,
     'candidate_id' => $candidate_id,
 ]);
+Application::announce_submitted($app_id_3);
 
 $logs = Notifications::get_recent_logs(2);
 $latest_log = $logs[0];

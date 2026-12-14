@@ -279,6 +279,9 @@ class API {
             return $saved;
         }
 
+        // Emails go out only now, after everything above has been saved.
+        Application::announce_submitted($application_id);
+
         return new \WP_REST_Response([
             'status'         => 'submitted',
             'application_id' => $application_id,
