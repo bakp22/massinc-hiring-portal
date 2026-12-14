@@ -1,6 +1,7 @@
 ( function () {
 	var MAX_BYTES = 10 * 1024 * 1024;
 	var MAX_LINKS = 5;
+	var EMAIL_MATCH_DELAY_MS = 500;
 	var ALLOWED_EXTENSIONS = [ 'pdf', 'docx' ];
 	var EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -225,6 +226,57 @@
 			addLink.hidden = sampleLinks().length >= MAX_LINKS;
 		} );
 
+		var confirmEmailField = fieldFor( 'confirm_email' );
+		var confirmEmailError = confirmEmailField.querySelector(
+			'.massinc-field-error'
+		);
+		var emailMatchTimer;
+
+		function emailConfirmationError( email, confirmEmail ) {
+			if ( ! confirmEmail ) {
+				return 'Please confirm your email address.';
+			}
+			if ( email && email.toLowerCase() !== confirmEmail.toLowerCase() ) {
+				return "Email addresses don't match.";
+			}
+			return '';
+		}
+
+		function updateEmailMatch( event ) {
+			clearTimeout( emailMatchTimer );
+			var email = emailInput.value.trim();
+			var confirmEmail = confirmEmailInput.value.trim();
+			var message = emailConfirmationError( email, confirmEmail );
+			if ( message === confirmEmailError.textContent ) {
+				return;
+			}
+
+			// Clear corrections immediately. Leave required-field errors to submit.
+			if ( ! message || ! confirmEmail ) {
+				setFieldError( confirmEmailField, '' );
+				return;
+			}
+			if ( event.type === 'blur' ) {
+				setFieldError( confirmEmailField, message );
+				return;
+			}
+
+			setFieldError( confirmEmailField, '' );
+			if (
+				EMAIL_PATTERN.test( email ) &&
+				EMAIL_PATTERN.test( confirmEmail )
+			) {
+				emailMatchTimer = setTimeout( function () {
+					setFieldError( confirmEmailField, message );
+				}, EMAIL_MATCH_DELAY_MS );
+			}
+		}
+
+		[ emailInput, confirmEmailInput ].forEach( function ( input ) {
+			input.addEventListener( 'input', updateEmailMatch );
+			input.addEventListener( 'blur', updateEmailMatch );
+		} );
+
 		emailInput.addEventListener( 'input', function () {
 			var value = emailInput.value.trim();
 			confirmation.hidden = ! EMAIL_PATTERN.test( value );
@@ -263,13 +315,15 @@
 				setFieldError( fieldFor( 'applicant_email' ), '' );
 			}
 
-			var confirmEmail = confirmEmailInput.value.trim();
-			if ( ! confirmEmail ) {
-				fail( 'confirm_email', 'Please confirm your email address.' );
-			} else if ( email.toLowerCase() !== confirmEmail.toLowerCase() ) {
-				fail( 'confirm_email', "Email addresses don't match." );
+			clearTimeout( emailMatchTimer );
+			var confirmationError = emailConfirmationError(
+				email,
+				confirmEmailInput.value.trim()
+			);
+			if ( confirmationError ) {
+				fail( 'confirm_email', confirmationError );
 			} else {
-				setFieldError( fieldFor( 'confirm_email' ), '' );
+				setFieldError( confirmEmailField, '' );
 			}
 
 			var phoneInput = form.elements.phone;

@@ -81,7 +81,7 @@ $upload_fields = [
             <p class="massinc-field-error" hidden></p>
         </div>
 
-        <div class="massinc-field" data-field="confirm_email">
+        <div class="massinc-field" data-field="confirm_email" aria-live="polite">
             <label for="massinc-confirm-email">Confirm email <span aria-hidden="true">*</span></label>
             <input type="email" id="massinc-confirm-email" name="confirm_email" autocomplete="off" aria-describedby="massinc-confirm-email-error" required>
             <p class="massinc-field-error" id="massinc-confirm-email-error" hidden></p>
