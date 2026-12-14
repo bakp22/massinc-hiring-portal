@@ -19,8 +19,15 @@ defined('ABSPATH') || exit;
  *    Cloudflare and reject the submission if Cloudflare can't be reached.
  */
 class BotProtection {
-    /** Name of the hidden honeypot field in the form. */
-    const HONEYPOT_FIELD = 'website';
+    /**
+     * Name of the hidden honeypot field in the form. Deliberately not a name
+     * like "website" or "url" that browser autofill or password managers
+     * recognize and fill in for real people.
+     */
+    const HONEYPOT_FIELD = 'minc_contact_pref';
+
+    /** Whether the "only one Turnstile key is set" warning was logged this request. */
+    private static $warned_one_turnstile_key = false;
 
     const RATE_LIMIT_MAX    = 20;
     const RATE_LIMIT_WINDOW = 3600; // seconds
@@ -41,6 +48,7 @@ class BotProtection {
     public static function screen(\WP_REST_Request $request) {
         if (self::honeypot_filled($request)) {
             self::blocked('honeypot', $request);
+            self::log_honeypot_hit($request);
             return self::fake_success();
         }
 
@@ -91,7 +99,9 @@ class BotProtection {
     public static function turnstile_enabled() {
         $site   = self::turnstile_site_key() !== '';
         $secret = self::turnstile_secret_key() !== '';
-        if ($site !== $secret) {
+        // Logged once per request, not on every call (e.g. every page view).
+        if ($site !== $secret && !self::$warned_one_turnstile_key) {
+            self::$warned_one_turnstile_key = true;
             self::log(sprintf(
                 'Turnstile is OFF: %s is set but %s is not. Set both to turn it on.',
                 $site ? 'MASSINC_TURNSTILE_SITE_KEY' : 'MASSINC_TURNSTILE_SECRET_KEY',
@@ -172,6 +182,20 @@ class BotProtection {
             "We couldn't run the security check just now. Please wait a minute and submit again.",
             ['status' => 503]
         );
+    }
+
+    /**
+     * One error-log line per honeypot hit, so staff can find a real person
+     * whose browser filled in the hidden field. Includes the email they
+     * entered, but never the IP address.
+     */
+    private static function log_honeypot_hit(\WP_REST_Request $request) {
+        $email = sanitize_email((string) $request->get_param('applicant_email'));
+        self::log(sprintf(
+            'Blocked application submission [reason=honeypot, time=%s, email=%s]',
+            gmdate('Y-m-d\TH:i:s\Z'),
+            $email !== '' ? $email : '(none)'
+        ));
     }
 
     private static function log($message) {

@@ -78,8 +78,8 @@ $upload_fields = [
 
         <?php // Honeypot: moved off-screen by CSS and skipped by keyboard and screen readers, so only bots fill it in. ?>
         <div class="massinc-hp" aria-hidden="true">
-            <label for="massinc-hp-website">Website (leave this empty)</label>
-            <input type="text" id="massinc-hp-website" name="<?php echo esc_attr(\MassINC\BotProtection::HONEYPOT_FIELD); ?>" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <label for="massinc-hp-field">Leave this field empty</label>
+            <input type="text" id="massinc-hp-field" name="<?php echo esc_attr(\MassINC\BotProtection::HONEYPOT_FIELD); ?>" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
         </div>
 
         <div class="massinc-field" data-field="first_name">

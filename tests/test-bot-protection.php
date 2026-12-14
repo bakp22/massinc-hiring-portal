@@ -51,6 +51,12 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $GLOBALS['minc_test_siteverify_requests'] = [];
         $GLOBALS['minc_test_siteverify_reply'] = null;
 
+        // The one-key Turnstile warning is logged once per request (PHP
+        // process); reset that so each test starts fresh.
+        $warned = new ReflectionProperty(BotProtection::class, 'warned_one_turnstile_key');
+        $warned->setAccessible(true);
+        $warned->setValue(null, false);
+
         $this->announced = [];
         add_action('massinc_application_submitted', function ($application_id) {
             $this->announced[] = $application_id;
@@ -120,6 +126,22 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $this->assertSame([], $GLOBALS['minc_test_http_requests'], 'Resend should not be called.');
     }
 
+    /**
+     * Run $callback and return the lines it wrote to the PHP error log.
+     */
+    private function capture_error_log(callable $callback) {
+        $file = wp_tempnam('minc-error-log');
+        $previous = ini_set('error_log', $file);
+        try {
+            $callback();
+        } finally {
+            ini_set('error_log', (string) $previous);
+        }
+        $lines = array_values(array_filter(array_map('trim', file($file) ?: [])));
+        unlink($file);
+        return $lines;
+    }
+
     private function turn_on_turnstile() {
         // Priority 20 runs after tests/bootstrap.php's "keep it off" filters.
         add_filter('massinc_turnstile_site_key', function () {
@@ -148,7 +170,7 @@ class Test_Bot_Protection extends WP_UnitTestCase {
             $blocked[] = $reason;
         });
 
-        $response = $this->submit(['website' => 'http://spam.example']);
+        $response = $this->submit([BotProtection::HONEYPOT_FIELD => 'http://spam.example']);
 
         $this->assertSame(201, $response->get_status());
         $this->assertSame('submitted', $response->get_data()['status']);
@@ -157,8 +179,40 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $this->assertSame(['honeypot'], $blocked);
     }
 
+    public function test_honeypot_hit_logs_one_line_with_email_but_not_ip() {
+        $lines = $this->capture_error_log(function () {
+            $this->submit([
+                BotProtection::HONEYPOT_FIELD => 'spam',
+                'applicant_email'             => 'Real.Person@Example.com',
+            ]);
+        });
+
+        $this->assertCount(1, $lines);
+        $this->assertStringContainsString('reason=honeypot', $lines[0]);
+        $this->assertStringContainsString('email=real.person@example.com', $lines[0]);
+        $this->assertMatchesRegularExpression('/time=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/', $lines[0]);
+        $this->assertStringNotContainsString(self::IP, $lines[0]);
+    }
+
+    public function test_form_renders_honeypot_with_autofill_safe_name() {
+        $html = render_block([
+            'blockName'    => 'minc-hiring/application-form',
+            'attrs'        => ['jobId' => $this->job_id],
+            'innerBlocks'  => [],
+            'innerHTML'    => '',
+            'innerContent' => [],
+        ]);
+
+        $this->assertSame('minc_contact_pref', BotProtection::HONEYPOT_FIELD);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="minc_contact_pref"[^>]*>/', $html);
+        preg_match('/<input[^>]*name="minc_contact_pref"[^>]*>/', $html, $input);
+        $this->assertStringContainsString('autocomplete="off"', $input[0]);
+        $this->assertStringContainsString('tabindex="-1"', $input[0]);
+        $this->assertStringNotContainsString('name="website"', $html);
+    }
+
     public function test_empty_honeypot_is_accepted() {
-        $response = $this->submit(['website' => '']);
+        $response = $this->submit([BotProtection::HONEYPOT_FIELD => '']);
 
         $this->assertSame(201, $response->get_status());
         $this->assertSame(1, $this->count_rows('massinc_applications'));
@@ -254,6 +308,21 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $this->assertSame([], $GLOBALS['minc_test_siteverify_requests']);
     }
 
+    public function test_one_key_warning_is_logged_once_per_request() {
+        add_filter('massinc_turnstile_site_key', function () {
+            return self::SITE_KEY;
+        }, 20);
+
+        $lines = $this->capture_error_log(function () {
+            for ($i = 0; $i < 3; $i++) {
+                BotProtection::turnstile_enabled();
+            }
+        });
+
+        $this->assertCount(1, $lines);
+        $this->assertStringContainsString('Turnstile is OFF', $lines[0]);
+    }
+
     public function test_turnstile_on_rejects_missing_token_without_asking_cloudflare() {
         $this->turn_on_turnstile();
 
@@ -344,7 +413,7 @@ class Test_Bot_Protection extends WP_UnitTestCase {
         $GLOBALS['minc_test_siteverify_requests'] = [];
 
         // Over the limit: a honeypot hit still gets the fake success...
-        $this->assertSame(201, $this->submit(['website' => 'spam'])->get_status());
+        $this->assertSame(201, $this->submit([BotProtection::HONEYPOT_FIELD => 'spam'])->get_status());
         // ...and a normal attempt is stopped before Cloudflare is asked.
         $this->assertSame(429, $this->submit(['cf-turnstile-response' => 'token'])->get_status());
         $this->assertSame([], $GLOBALS['minc_test_siteverify_requests']);

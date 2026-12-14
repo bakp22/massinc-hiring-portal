@@ -457,7 +457,10 @@
 			body.append( 'phone', form.elements.phone.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
 			// Honeypot: always empty for people (see render.php).
-			body.append( 'website', form.elements.website.value );
+			body.append(
+				'minc_contact_pref',
+				form.elements.minc_contact_pref.value
+			);
 			if ( turnstileWidget ) {
 				body.append( 'cf-turnstile-response', turnstileToken() );
 			}
