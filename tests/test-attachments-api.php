@@ -70,6 +70,7 @@ class Test_Attachments_API extends WP_UnitTestCase {
             'first_name'      => 'Jane',
             'last_name'       => 'Doe',
             'applicant_email' => 'jane@example.com',
+            'confirm_email'   => 'jane@example.com',
             'job_id'          => $this->job_id,
         ], $extra) as $key => $value) {
             $request->set_param($key, $value);
