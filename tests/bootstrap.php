@@ -54,4 +54,14 @@ function _minc_block_external_http($preempt, $args, $url) {
 }
 tests_add_filter('pre_http_request', '_minc_block_external_http', 10, 3);
 
+/**
+ * Many tests submit several applications in a row from the same (CLI) IP.
+ * Lift the per-IP rate limit for them; test-bot-protection.php removes this
+ * filter to test the real limit.
+ */
+function _minc_test_rate_limit() {
+    return 1000;
+}
+tests_add_filter('massinc_application_rate_limit', '_minc_test_rate_limit');
+
 require $_tests_dir . '/includes/bootstrap.php';
