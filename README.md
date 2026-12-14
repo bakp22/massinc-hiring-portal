@@ -60,7 +60,7 @@ Ensure you have the following installed on your machine before beginning:
    | **One test class** | `npm run test:php -- --filter Test_Ratings_Notes_API` |
    | **One test method** | `npm run test:php -- --filter test_first_rating_is_saved` |
 
-   Tests run in a separate WordPress site with its own database (port `8889`), so they never touch the data on your dev site. They never send real email: `tests/bootstrap.php` fakes the Resend API and blocks any other outside request.
+   Tests run in a separate WordPress site with its own database (port `8889`), so they never touch the data on your dev site. They never send real email: `tests/bootstrap.php` fakes the Resend API and Cloudflare Turnstile and blocks any other outside request. It also lifts the rate limit and keeps Turnstile off, except in `tests/test-bot-protection.php`.
 
 ---
 
@@ -72,6 +72,7 @@ massinc-hiring-portal/
 ├── inc/
 │   ├── database.php        # Custom table creation & migration hooks (Engineer 1)
 │   ├── api.php             # REST API routes & controllers (Engineer 2)
+│   ├── BotProtection.php   # Honeypot, rate limit & Turnstile for the application form
 │   └── Models/             # $wpdb database query models (Engineer 1)
 └── src/
     ├── application-form/   # Candidate application form block (Engineer 2)
@@ -80,8 +81,58 @@ massinc-hiring-portal/
 
 ---
 
+## 3. Bot Protection (Application Form)
 
-## 3. Git Workflow & PR Submission
+The public form (`POST /massinc/v1/applications`) runs three checks, in this order, before anything is saved or emailed. The code is in `inc/BotProtection.php`.
+
+1. **Honeypot.** A hidden "website" field that people never see. If it is filled in, the bot gets a normal-looking success reply, but nothing is saved and no email is sent. Always on.
+2. **Rate limit.** At most **5 attempts per IP address per hour**. Every attempt counts, including rejected ones. The 6th gets HTTP 429 and the form shows "Please wait N minutes and try again." Always on. To change it, use the `massinc_application_rate_limit` filter (the number of attempts; `0` turns the limit off) and the `massinc_application_rate_window` filter (seconds).
+3. **Cloudflare Turnstile.** An "are you human?" check, usually invisible. It is **off until both keys are set**.
+
+### Turning Turnstile on
+
+Set both keys as environment variables (or in `.env`), or as PHP constants, the same way as `RESEND_API_KEY`:
+
+```
+MASSINC_TURNSTILE_SITE_KEY=...
+MASSINC_TURNSTILE_SECRET_KEY=...
+```
+
+Get real keys from the Cloudflare dashboard (**Turnstile → Add widget**, then add your site's domain). For local testing, use Cloudflare's test keys:
+
+| Key | Value | Behavior |
+| :--- | :--- | :--- |
+| Site key | `1x00000000000000000000AA` | Widget always passes |
+| Secret key | `1x0000000000000000000000000000000AA` | Server check always passes |
+| Secret key | `2x0000000000000000000000000000000AA` | Server check always fails |
+
+With `wp-env`, put them under `"config"` in your `.wp-env.override.json`, then run `npx @wordpress/env start --update`:
+
+```json
+{
+  "config": {
+    "MASSINC_TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "MASSINC_TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA"
+  }
+}
+```
+
+If only one key is set, Turnstile stays off and a warning goes to the PHP error log. If Cloudflare can't be reached, submissions are refused (HTTP 503) rather than let through.
+
+### Behind a proxy or CDN
+
+The rate limit uses `REMOTE_ADDR`, the address that actually connected to the server. Behind a proxy or CDN, that is the proxy's address, so every visitor would share one limit. In that case, name the header your proxy sets, but **only if all traffic really goes through that proxy**. Otherwise anyone can send the header and pick their own IP. For Cloudflare:
+
+```php
+define('MASSINC_TRUSTED_IP_HEADER', 'HTTP_CF_CONNECTING_IP');
+```
+
+(The `massinc_trusted_ip_header` filter does the same.) `X-Forwarded-For` is never trusted unless you name it here.
+
+---
+
+
+## 4. Git Workflow & PR Submission
 
 ### Step 1: Update Main & Create a Feature Branch
 Create a separate feature branch for **each** individual task or feature you work on, branching directly off the latest `main`:

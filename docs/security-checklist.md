@@ -4,7 +4,7 @@ Before handling real applications:
 
 - [ ] HTTPS enabled
 - [ ] Public submission uses request verification/nonce strategy
-- [ ] Rate limiting / anti-spam added
+- [x] Rate limiting / anti-spam added (honeypot, per-IP rate limit, optional Cloudflare Turnstile; see README "Bot Protection")
 - [ ] Resume MIME/type/size validation
 - [ ] Cover-letter MIME/type/size validation
 - [ ] Uploaded files are not publicly guessable
