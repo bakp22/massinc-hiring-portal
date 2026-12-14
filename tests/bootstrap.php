@@ -31,8 +31,23 @@ tests_add_filter('muplugins_loaded', '_minc_manually_load_plugin');
  */
 $GLOBALS['minc_test_http_requests'] = [];
 
+/**
+ * Cloudflare Turnstile's siteverify is faked the same way: each request is
+ * kept in $GLOBALS['minc_test_siteverify_requests'], and the reply is
+ * whatever the test put in $GLOBALS['minc_test_siteverify_reply'] (a
+ * response array or a WP_Error). With no reply set, the request fails.
+ */
+$GLOBALS['minc_test_siteverify_requests'] = [];
+$GLOBALS['minc_test_siteverify_reply'] = null;
+
 function _minc_block_external_http($preempt, $args, $url) {
     $host = (string) wp_parse_url($url, PHP_URL_HOST);
+
+    if ($host === 'challenges.cloudflare.com') {
+        $GLOBALS['minc_test_siteverify_requests'][] = ['url' => $url, 'args' => $args];
+        return $GLOBALS['minc_test_siteverify_reply']
+            ?? new WP_Error('minc_test_http_blocked', 'No fake Turnstile reply set for this test: ' . $url);
+    }
 
     if ($host === 'api.resend.com') {
         $GLOBALS['minc_test_http_requests'][] = ['url' => $url, 'args' => $args];
