@@ -170,6 +170,7 @@
 		var summary = block.querySelector( '.massinc-form-error-summary' );
 		var submit = block.querySelector( '.massinc-submit' );
 		var emailInput = form.elements.applicant_email;
+		var confirmEmailInput = form.elements.confirm_email;
 		var confirmation = block.querySelector( '.massinc-confirmation-note' );
 		var files = {};
 
@@ -260,6 +261,15 @@
 				);
 			} else {
 				setFieldError( fieldFor( 'applicant_email' ), '' );
+			}
+
+			var confirmEmail = confirmEmailInput.value.trim();
+			if ( ! confirmEmail ) {
+				fail( 'confirm_email', 'Please confirm your email address.' );
+			} else if ( email.toLowerCase() !== confirmEmail.toLowerCase() ) {
+				fail( 'confirm_email', "Email addresses don't match." );
+			} else {
+				setFieldError( fieldFor( 'confirm_email' ), '' );
 			}
 
 			var phoneInput = form.elements.phone;
@@ -421,6 +431,7 @@
 			body.append( 'first_name', form.elements.first_name.value.trim() );
 			body.append( 'last_name', form.elements.last_name.value.trim() );
 			body.append( 'applicant_email', emailInput.value.trim() );
+			body.append( 'confirm_email', confirmEmailInput.value.trim() );
 			body.append( 'phone', form.elements.phone.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
 			files.resume.forEach( function ( file ) {

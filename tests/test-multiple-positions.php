@@ -56,6 +56,7 @@ class Test_Multiple_Positions extends WP_UnitTestCase {
         $request->set_param('first_name', $first);
         $request->set_param('last_name', 'Okonkwo');
         $request->set_param('applicant_email', $email);
+        $request->set_param('confirm_email', $email);
         $request->set_param('job_id', $job_id);
         $request->set_file_params(['resume' => $this->upload($resume_name)]);
         return rest_get_server()->dispatch($request);

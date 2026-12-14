@@ -135,12 +135,13 @@ class API {
                 'applicant_email' => [
                     'type'              => 'string',
                     'required'          => true,
-                    'sanitize_callback' => function ($value) {
-                        return strtolower(sanitize_email($value));
-                    },
                     'validate_callback' => function ($value) {
-                        return is_string($value) && is_email($value);
+                        return is_string($value) && is_email(trim($value));
                     },
+                ],
+                'confirm_email' => [
+                    'type'     => 'string',
+                    'required' => true,
                 ],
                 'job_id' => [
                     'type'              => 'integer',
@@ -204,9 +205,21 @@ class API {
     public static function submit_application(\WP_REST_Request $request) {
         $first_name = $request->get_param('first_name');
         $last_name  = $request->get_param('last_name');
-        $email      = $request->get_param('applicant_email');
+        $email      = trim($request->get_param('applicant_email'));
         $phone      = $request->get_param('phone');
         $job_id     = $request->get_param('job_id');
+
+        $confirm_email = trim($request->get_param('confirm_email'));
+        if ($confirm_email === '' || strcasecmp($email, $confirm_email) !== 0) {
+            $message = $confirm_email === ''
+                ? 'Please confirm your email address.'
+                : "Email addresses don't match.";
+            return new \WP_Error('massinc_invalid_email_confirmation', $message, [
+                'status' => 400,
+                'params' => ['confirm_email' => $message],
+            ]);
+        }
+        $email = strtolower(sanitize_email($email));
 
         $job = Job::get_by_id($job_id);
         if (!$job || $job->get('status') !== 'open') {
