@@ -423,6 +423,8 @@
 			body.append( 'applicant_email', emailInput.value.trim() );
 			body.append( 'phone', form.elements.phone.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
+			// Honeypot: always empty for people (see render.php).
+			body.append( 'website', form.elements.website.value );
 			files.resume.forEach( function ( file ) {
 				body.append( 'resume', file );
 			} );
