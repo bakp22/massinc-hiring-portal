@@ -5,8 +5,9 @@ use MassINC\Models\Candidate;
 use MassINC\Models\Job;
 
 /**
- * Covers attachments on POST /massinc/v1/applications and
- * GET /massinc/v1/attachments/{id}/download.
+ * Covers attachments on POST /massinc/v1/applications,
+ * GET /massinc/v1/attachments/{id}/download, and
+ * GET /massinc/v1/attachments/{id}/preview.
  */
 class Test_Attachments_API extends WP_UnitTestCase {
 
@@ -87,6 +88,12 @@ class Test_Attachments_API extends WP_UnitTestCase {
     private function download($attachment_id) {
         return rest_get_server()->dispatch(
             new WP_REST_Request('GET', "/massinc/v1/attachments/{$attachment_id}/download")
+        );
+    }
+
+    private function preview($attachment_id) {
+        return rest_get_server()->dispatch(
+            new WP_REST_Request('GET', "/massinc/v1/attachments/{$attachment_id}/preview")
         );
     }
 
@@ -277,5 +284,133 @@ class Test_Attachments_API extends WP_UnitTestCase {
         $this->assertSame('new_resume.pdf', $second_attachments[0]->get('original_name'));
         $this->assertSame('new_cover.docx', $second_attachments[1]->get('original_name'));
         $this->assertSame('https://example.com/new-portfolio', $second_attachments[2]->get('url'));
+    }
+
+    public function test_preview_requires_login_and_permission() {
+        minc_hiring_register_roles();
+        $response = $this->submit(['resume' => $this->upload()]);
+        $attachment = Attachment::get_for_application($response->get_data()['application_id'])[0];
+
+        wp_set_current_user(0);
+        $this->assertSame(401, $this->preview($attachment->get_id())->get_status());
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'subscriber']));
+        $this->assertSame(403, $this->preview($attachment->get_id())->get_status());
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'minc_hiring_staff']));
+        $this->assertSame(200, $this->preview($attachment->get_id())->get_status());
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $this->assertSame(200, $this->preview($attachment->get_id())->get_status());
+    }
+
+    public function test_preview_returns_404_for_missing_files_and_links() {
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $this->assertSame(404, $this->preview(999999)->get_status());
+
+        $response = $this->submit(['resume' => $this->upload()], ['sample_urls' => ['https://example.com/x']]);
+        $link = Attachment::get_for_application($response->get_data()['application_id'])[1];
+        $this->assertSame(404, $this->preview($link->get_id())->get_status());
+    }
+
+    public function test_preview_serves_pdf_inline_with_security_headers() {
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $response = $this->submit(['resume' => $this->upload('my-resume.pdf')]);
+        $attachment = Attachment::get_for_application($response->get_data()['application_id'])[0];
+
+        $preview = $this->preview($attachment->get_id());
+        $headers = $preview->get_headers();
+
+        $this->assertSame(200, $preview->get_status());
+        $this->assertSame('application/pdf', $headers['Content-Type']);
+        $this->assertStringStartsWith('inline; filename="my-resume.pdf"', $headers['Content-Disposition']);
+        $this->assertSame('SAMEORIGIN', $headers['X-Frame-Options']);
+        $this->assertSame("frame-ancestors 'self'", $headers['Content-Security-Policy']);
+        $this->assertSame('nosniff', $headers['X-Content-Type-Options']);
+        $this->assertSame('private, no-store', $headers['Cache-Control']);
+    }
+
+    public function test_preview_serves_docx_as_sandboxed_html() {
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $response = $this->submit(['resume' => $this->docx_upload('candidate-cv.docx')]);
+        $attachment = Attachment::get_for_application($response->get_data()['application_id'])[0];
+
+        $preview = $this->preview($attachment->get_id());
+        $headers = $preview->get_headers();
+
+        $this->assertSame(200, $preview->get_status());
+        $this->assertSame('text/html; charset=UTF-8', $headers['Content-Type']);
+        $this->assertSame('inline', $headers['Content-Disposition']);
+        $this->assertSame('SAMEORIGIN', $headers['X-Frame-Options']);
+        $this->assertStringContainsString("default-src 'none'", $headers['Content-Security-Policy']);
+        $this->assertStringContainsString("frame-ancestors 'self'", $headers['Content-Security-Policy']);
+        $this->assertSame('private, no-store', $headers['Cache-Control']);
+    }
+
+    public function test_render_docx_preview_formats_content_and_escapes_untrusted_markup() {
+        $tmp = wp_tempnam('rich.docx');
+        $zip = new ZipArchive();
+        $zip->open($tmp, ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<Types/>');
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rIdSafe" Target="https://example.com/portfolio"/>'
+            . '<Relationship Id="rIdBad" Target="javascript:alert(1)"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            . 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . '<w:body>'
+            . '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Jane Doe</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Experience</w:t></w:r><w:r><w:t> &lt;script&gt;alert(1)&lt;/script&gt;</w:t></w:r></w:p>'
+            . '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/></w:numPr></w:pPr><w:r><w:t>Policy research</w:t></w:r></w:p>'
+            . '<w:p><w:hyperlink r:id="rIdSafe"><w:r><w:t>Portfolio</w:t></w:r></w:hyperlink></w:p>'
+            . '<w:p><w:hyperlink r:id="rIdBad"><w:r><w:t>Blocked</w:t></w:r></w:hyperlink></w:p>'
+            . '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Skill</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+            . '</w:body></w:document>'
+        );
+        $zip->close();
+
+        $html = Attachments::render_docx_preview($tmp, 'rich.docx');
+        unlink($tmp);
+
+        $this->assertStringContainsString('<h1>Jane Doe</h1>', $html);
+        $this->assertStringContainsString('<strong>Experience</strong>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('<ul><li>Policy research</li></ul>', $html);
+        $this->assertStringContainsString('href="https://example.com/portfolio"', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringContainsString('<td><p>Skill</p></td>', $html);
+    }
+
+    public function test_candidate_detail_and_admin_pages_expose_preview_controls() {
+        minc_hiring_register_roles();
+        $response = $this->submit(['resume' => $this->upload('preview-me.pdf')]);
+        $app_id = $response->get_data()['application_id'];
+        $attachment = Attachment::get_for_application($app_id)[0];
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'minc_hiring_staff']));
+        $_GET['application'] = (string) $app_id;
+        $detail_html = render_block(['blockName' => 'minc-hiring/candidate-detail', 'attrs' => []]);
+        unset($_GET['application']);
+
+        $this->assertStringContainsString('data-preview-trigger', $detail_html);
+        $this->assertStringContainsString('data-preview-modal', $detail_html);
+        $this->assertStringContainsString('/massinc/v1/attachments/' . $attachment->get_id() . '/preview', urldecode($detail_html));
+        $this->assertStringContainsString('/massinc/v1/attachments/' . $attachment->get_id() . '/download', urldecode($detail_html));
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        ob_start();
+        minc_hiring_admin_applications_page();
+        $admin_html = ob_get_clean();
+
+        $this->assertStringContainsString('/massinc/v1/attachments/' . $attachment->get_id() . '/preview', urldecode($admin_html));
+        $this->assertStringContainsString('/massinc/v1/attachments/' . $attachment->get_id() . '/download', urldecode($admin_html));
     }
 }
