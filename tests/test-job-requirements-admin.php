@@ -1,10 +1,10 @@
 <?php
-use MassINC\Attachments;
-use MassINC\Database;
-use MassINC\Models\Application;
-use MassINC\Models\Attachment;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
+use MassINC\Hiring\Attachments;
+use MassINC\Hiring\Database;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Attachment;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
 
 class Test_Job_Requirements_Admin extends WP_UnitTestCase {
     public function tear_down() {

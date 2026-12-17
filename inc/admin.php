@@ -1,8 +1,8 @@
 <?php
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Attachment;
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Attachment;
+use MassINC\Hiring\Models\Job;
 
 function minc_hiring_register_admin() {
     add_action('admin_menu', function () {
@@ -182,11 +182,11 @@ function minc_hiring_admin_emails_page() {
         $raw_templates = isset($_POST['templates']) && is_array($_POST['templates'])
             ? wp_unslash($_POST['templates'])
             : [];
-        \MassINC\Notifications::save_templates($raw_templates);
+        \MassINC\Hiring\Notifications::save_templates($raw_templates);
 
         if (isset($_POST['staff_notification_email'])) {
             $staff_email = sanitize_text_field(wp_unslash($_POST['staff_notification_email']));
-            update_option(\MassINC\Notifications::OPTION_STAFF_EMAIL, $staff_email);
+            update_option(\MassINC\Hiring\Notifications::OPTION_STAFF_EMAIL, $staff_email);
         }
 
         echo '<div class="notice notice-success"><p>Email notification templates saved.</p></div>';
@@ -198,7 +198,7 @@ function minc_hiring_admin_emails_page() {
         wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'minc_retry_notification')
     ) {
         $notification_id = absint($_POST['notification_id']);
-        $retried = \MassINC\Notifications::retry_notification($notification_id);
+        $retried = \MassINC\Hiring\Notifications::retry_notification($notification_id);
         if ($retried) {
             echo '<div class="notice notice-success"><p>Notification #' . esc_html((string) $notification_id) . ' resent successfully.</p></div>';
         } else {
@@ -206,11 +206,11 @@ function minc_hiring_admin_emails_page() {
         }
     }
 
-    $triggers     = \MassINC\Notifications::get_triggers();
-    $logs         = \MassINC\Notifications::get_recent_logs(50);
-    $has_api_key  = \MassINC\Notifications::get_api_key() !== '';
-    $staff_option = (string) get_option(\MassINC\Notifications::OPTION_STAFF_EMAIL, '');
-    $env_staff    = \MassINC\Notifications::get_env('MASSINC_STAFF_NOTIFICATION_EMAIL', '');
+    $triggers     = \MassINC\Hiring\Notifications::get_triggers();
+    $logs         = \MassINC\Hiring\Notifications::get_recent_logs(50);
+    $has_api_key  = \MassINC\Hiring\Notifications::get_api_key() !== '';
+    $staff_option = (string) get_option(\MassINC\Hiring\Notifications::OPTION_STAFF_EMAIL, '');
+    $env_staff    = \MassINC\Hiring\Notifications::get_env('MASSINC_STAFF_NOTIFICATION_EMAIL', '');
     ?>
     <div class="wrap">
         <h1>Hiring — Email Notifications (Resend)</h1>
@@ -227,11 +227,11 @@ function minc_hiring_admin_emails_page() {
             </p>
             <p>
                 <strong>Sender:</strong>
-                <?php echo esc_html(\MassINC\Notifications::get_from_name() . ' <' . \MassINC\Notifications::get_from_email() . '>'); ?>
+                <?php echo esc_html(\MassINC\Hiring\Notifications::get_from_name() . ' <' . \MassINC\Hiring\Notifications::get_from_email() . '>'); ?>
             </p>
             <p>
                 <strong>Active Staff Recipients:</strong>
-                <code><?php echo esc_html(implode(', ', \MassINC\Notifications::get_staff_recipient_emails())); ?></code>
+                <code><?php echo esc_html(implode(', ', \MassINC\Hiring\Notifications::get_staff_recipient_emails())); ?></code>
             </p>
         </div>
 

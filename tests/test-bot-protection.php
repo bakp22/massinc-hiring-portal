@@ -1,7 +1,7 @@
 <?php
-use MassINC\Attachments;
-use MassINC\BotProtection;
-use MassINC\Models\Job;
+use MassINC\Hiring\Attachments;
+use MassINC\Hiring\BotProtection;
+use MassINC\Hiring\Models\Job;
 
 /**
  * Covers the spam and bot checks on POST /massinc/v1/applications

@@ -2,7 +2,7 @@
 /** The admin Positions view inside the Hiring Candidate Dashboard block. */
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Job;
 
 $positions = Job::get_open_with_applicant_counts();
 $requirement_labels = Job::required_field_labels();

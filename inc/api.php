@@ -1,12 +1,12 @@
 <?php
-namespace MassINC;
+namespace MassINC\Hiring;
 
-use MassINC\Models\Application;
-use MassINC\Models\Attachment;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
-use MassINC\Models\Note;
-use MassINC\Models\Rating;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Attachment;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
+use MassINC\Hiring\Models\Note;
+use MassINC\Hiring\Models\Rating;
 
 defined('ABSPATH') || exit;
 
