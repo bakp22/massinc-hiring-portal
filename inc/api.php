@@ -109,6 +109,12 @@ class API {
             'permission_callback' => [self::class, 'can_view_applications'],
         ]);
 
+        register_rest_route('massinc/v1', '/attachments/(?P<id>\d+)/preview', [
+            'methods'  => \WP_REST_Server::READABLE,
+            'callback' => [self::class, 'preview_attachment'],
+            'permission_callback' => [self::class, 'can_view_applications'],
+        ]);
+
         register_rest_route('massinc/v1', '/applications', [
             'methods'  => \WP_REST_Server::CREATABLE,
             'callback' => [self::class, 'submit_application'],
@@ -493,16 +499,18 @@ class API {
         }
         return new \WP_Error(
             'rest_forbidden',
-            'You are not allowed to download application files.',
+            'You are not allowed to view or download application files.',
             ['status' => is_user_logged_in() ? 403 : 401]
         );
     }
 
     /**
-     * Stream a stored attachment to staff. Files are never served by URL.
+     * Look up a stored file attachment by ID and verify it exists on disk.
+     *
+     * @return array{attachment: Attachment, path: string}|\WP_Error
      */
-    public static function download_attachment(\WP_REST_Request $request) {
-        $attachment = Attachment::get_by_id($request['id']);
+    private static function resolve_attachment_file($id) {
+        $attachment = Attachment::get_by_id($id);
         $path = $attachment && !$attachment->is_link()
             ? Attachments::path_for($attachment->get('stored_name'))
             : '';
@@ -511,23 +519,117 @@ class API {
             return new \WP_Error('massinc_attachment_not_found', 'File not found.', ['status' => 404]);
         }
 
+        return [
+            'attachment' => $attachment,
+            'path'       => $path,
+        ];
+    }
+
+    /**
+     * Build a raw (non-JSON) REST response that sets headers on the response
+     * and streams the body in rest_pre_serve_request.
+     *
+     * @param array<string, string> $headers
+     * @param callable              $writer Outputs the raw response body.
+     */
+    private static function raw_file_response(array $headers, callable $writer) {
+        $response = new \WP_REST_Response(null, 200);
+        foreach ($headers as $name => $value) {
+            $response->header($name, $value);
+        }
+
+        // Replace JSON serialization of this response with the raw file or HTML preview.
+        add_filter('rest_pre_serve_request', function ($served, $result) use ($response, $headers, $writer) {
+            if ($served || $result !== $response) {
+                return $served;
+            }
+            if (!headers_sent()) {
+                foreach ($headers as $name => $value) {
+                    header($name . ': ' . $value);
+                }
+            }
+            $writer();
+            return true;
+        }, 10, 2);
+
+        return $response;
+    }
+
+    /**
+     * Stream a stored attachment to staff as a download. Files are never served by URL.
+     */
+    public static function download_attachment(\WP_REST_Request $request) {
+        $resolved = self::resolve_attachment_file($request['id']);
+        if (is_wp_error($resolved)) {
+            return $resolved;
+        }
+
+        $attachment = $resolved['attachment'];
+        $path = $resolved['path'];
         $filename = $attachment->get('original_name') ?: 'attachment';
         $ascii = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename);
 
-        // Replace JSON serialization of this response with the raw file.
-        add_filter('rest_pre_serve_request', function ($served) use ($attachment, $path, $filename, $ascii) {
-            if ($served) {
-                return $served;
-            }
-            header('Content-Type: ' . $attachment->get('mime_type'));
-            header("Content-Disposition: attachment; filename=\"{$ascii}\"; filename*=UTF-8''" . rawurlencode($filename));
-            header('Content-Length: ' . filesize($path));
-            header('X-Content-Type-Options: nosniff');
-            header('Cache-Control: private, no-store');
+        return self::raw_file_response([
+            'Content-Type'           => (string) $attachment->get('mime_type'),
+            'Content-Disposition'    => "attachment; filename=\"{$ascii}\"; filename*=UTF-8''" . rawurlencode($filename),
+            'Content-Length'         => (string) filesize($path),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, no-store',
+        ], function () use ($path) {
             readfile($path);
-            return true;
         });
+    }
 
-        return new \WP_REST_Response(null, 200);
+    /**
+     * Stream a stored attachment inline so staff can preview it without downloading.
+     * PDFs are served inline for the browser's native viewer; DOCX files are
+     * rendered server-side into a sandboxed, escaped HTML preview.
+     */
+    public static function preview_attachment(\WP_REST_Request $request) {
+        $resolved = self::resolve_attachment_file($request['id']);
+        if (is_wp_error($resolved)) {
+            return $resolved;
+        }
+
+        $attachment = $resolved['attachment'];
+        $path = $resolved['path'];
+        $filename = $attachment->get('original_name') ?: 'attachment';
+        $ascii = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename);
+        $mime = (string) $attachment->get('mime_type');
+
+        if ($mime === Attachments::MIME_TYPES['pdf']) {
+            return self::raw_file_response([
+                'Content-Type'            => $mime,
+                'Content-Disposition'     => "inline; filename=\"{$ascii}\"; filename*=UTF-8''" . rawurlencode($filename),
+                'Content-Length'          => (string) filesize($path),
+                'X-Content-Type-Options'  => 'nosniff',
+                'Cache-Control'           => 'private, no-store',
+                'X-Frame-Options'         => 'SAMEORIGIN',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+            ], function () use ($path) {
+                readfile($path);
+            });
+        }
+
+        if ($mime === Attachments::MIME_TYPES['docx']) {
+            $html = Attachments::render_docx_preview($path, $filename);
+            return self::raw_file_response([
+                'Content-Type'            => 'text/html; charset=UTF-8',
+                'Content-Disposition'     => 'inline',
+                'Content-Length'          => (string) strlen($html),
+                'X-Content-Type-Options'  => 'nosniff',
+                'Cache-Control'           => 'private, no-store',
+                'X-Frame-Options'         => 'SAMEORIGIN',
+                'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
+            ], function () use ($html) {
+                echo $html;
+            });
+        }
+
+        return new \WP_Error(
+            'massinc_preview_unsupported',
+            'This file type cannot be previewed. Please download it instead.',
+            ['status' => 415]
+        );
     }
 }

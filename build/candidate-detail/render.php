@@ -153,9 +153,19 @@ foreach ($stages as $key => $label) {
                                 <p class="massinc-material-name"><?php echo esc_html($item['name']); ?></p>
                                 <p class="massinc-material-meta"><?php echo esc_html($item['meta']); ?></p>
                             </div>
-                            <a class="massinc-btn" href="<?php echo $item['href'] ? esc_url($item['href']) : '#'; ?>">
-                                <?php echo esc_html($item['action']); ?><span class="screen-reader-text"> <?php echo esc_html($item['name']); ?></span>
-                            </a>
+                            <div class="massinc-material-actions">
+                                <button type="button" class="massinc-btn massinc-btn-small"
+                                        data-preview-trigger
+                                        data-preview-name="<?php echo esc_attr($item['name']); ?>"
+                                        data-preview-ext="<?php echo esc_attr($item['ext']); ?>"
+                                        data-preview-url="<?php echo !empty($item['preview_href']) ? esc_url($item['preview_href']) : ''; ?>"
+                                        data-download-url="<?php echo $item['href'] ? esc_url($item['href']) : ''; ?>">
+                                    Preview<span class="screen-reader-text"> <?php echo esc_html($item['name']); ?></span>
+                                </button>
+                                <a class="massinc-btn massinc-btn-small" href="<?php echo $item['href'] ? esc_url($item['href']) : '#'; ?>">
+                                    <?php echo esc_html($item['action']); ?><span class="screen-reader-text"> <?php echo esc_html($item['name']); ?></span>
+                                </a>
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </section>
@@ -292,6 +302,28 @@ foreach ($stages as $key => $label) {
                     <?php endif; ?>
                 </section>
             </aside>
+        </div>
+    </div>
+
+    <div class="massinc-preview-modal" data-preview-modal hidden>
+        <div class="massinc-preview-backdrop" data-preview-close></div>
+        <div class="massinc-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="massinc-preview-title" tabindex="-1" data-preview-dialog>
+            <div class="massinc-preview-header">
+                <div class="massinc-preview-identity">
+                    <span class="massinc-file-badge" aria-hidden="true" data-preview-badge></span>
+                    <h2 class="massinc-preview-title" id="massinc-preview-title" data-preview-title></h2>
+                </div>
+                <div class="massinc-preview-actions">
+                    <a class="massinc-btn massinc-btn-small" href="#" target="_blank" rel="noopener noreferrer" data-preview-open hidden>Open in new tab</a>
+                    <a class="massinc-btn massinc-btn-small" href="#" data-preview-download hidden>Download</a>
+                    <button type="button" class="massinc-btn massinc-btn-small massinc-preview-close" data-preview-close aria-label="Close preview">Close</button>
+                </div>
+            </div>
+            <div class="massinc-preview-body">
+                <p class="massinc-preview-status" data-preview-loading role="status" hidden>Loading preview&hellip;</p>
+                <div class="massinc-preview-empty" data-preview-empty hidden></div>
+                <div class="massinc-preview-stage" data-preview-stage></div>
+            </div>
         </div>
     </div>
 </div>
