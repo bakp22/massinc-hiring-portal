@@ -284,16 +284,14 @@ a.massinc-nav-tab:focus-visible {
 .massinc-star-fill {
     position: absolute;
     inset: 0;
+    /* Keep both SVGs full size even when a theme limits them to their container. */
+    clip-path: inset(0 calc(100% - var(--star-fill)) 0 0);
 }
 
 .massinc-star-fill svg {
     fill: var(--color-brand-default);
     stroke: var(--color-brand-default);
 }
-
-/* Keep both SVGs full size even when a theme limits them to their container. */
-.massinc-star.is-half .massinc-star-fill { clip-path: inset(0 50% 0 0); }
-.massinc-star.is-empty .massinc-star-fill { display: none; }
 
 .massinc-rating {
     display: inline-flex;

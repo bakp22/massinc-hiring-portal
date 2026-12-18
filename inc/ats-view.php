@@ -332,8 +332,7 @@ function minc_hiring_get_links($application_id) {
 }
 
 /**
- * Display text, href and icon for a submitted link. The form stores links as
- * bare URLs with no label, so the icon is picked from the hostname.
+ * Display text and href for a submitted link.
  * Returns null for anything that isn't an http(s) URL.
  */
 function minc_hiring_link_info($url) {
@@ -343,20 +342,12 @@ function minc_hiring_link_info($url) {
     }
 
     $host = strtolower(preg_replace('/^www\./i', '', $parts['host']));
-    if ($host === 'linkedin.com' || substr($host, -13) === '.linkedin.com') {
-        $icon = 'linkedin';
-    } elseif ($host === 'github.com' || substr($host, -11) === '.github.com') {
-        $icon = 'github';
-    } else {
-        $icon = 'globe';
-    }
-
     $label = $host . rtrim($parts['path'] ?? '', '/');
     if (!empty($parts['query'])) {
         $label .= '?' . $parts['query'];
     }
 
-    return ['label' => $label, 'href' => $url, 'icon' => $icon];
+    return ['label' => $label, 'href' => $url];
 }
 
 /**
@@ -365,7 +356,7 @@ function minc_hiring_link_info($url) {
  */
 function minc_hiring_icon($name) {
     static $cache = [];
-    if (!in_array($name, ['linkedin', 'github', 'globe', 'user'], true)) {
+    if (!in_array($name, ['globe', 'user'], true)) {
         return '';
     }
     if (!isset($cache[$name])) {
@@ -525,22 +516,23 @@ function minc_hiring_get_candidate($id) {
 const MINC_HIRING_STAR_POINTS = '11,1.5 13.9,7.9 20.8,8.5 15.6,13.1 17.1,20 11,16.5 4.9,20 6.4,13.1 1.2,8.5 8.1,7.9';
 
 /**
- * One star. $fill is 'full', 'half' or 'empty'. The filled layer is clipped
- * with CSS, so no SVG ids are needed (many stars share a page).
+ * Clip the filled layer to a percentage of the full-sized star.
  */
-function minc_hiring_star($fill) {
+function minc_hiring_star($fill_percent) {
     $svg = '<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><polygon points="' . MINC_HIRING_STAR_POINTS . '"/></svg>';
-    return '<span class="massinc-star is-' . esc_attr($fill) . '">' . $svg . '<span class="massinc-star-fill">' . $svg . '</span></span>';
+    return '<span class="massinc-star">' . $svg
+        . '<span class="massinc-star-fill" style="--star-fill: ' . (int) $fill_percent . '%">' . $svg . '</span></span>';
 }
 
 /**
- * Five stars for an average, rounded to the nearest half.
+ * Match the single decimal shown beside the stars.
  */
 function minc_hiring_stars($value) {
-    $value = round(((float) $value) * 2) / 2;
+    $tenths = (int) round((float) $value * 10);
     $html = '<span class="massinc-stars" aria-hidden="true">';
-    for ($i = 1; $i <= 5; $i++) {
-        $html .= minc_hiring_star($value >= $i ? 'full' : ($value >= $i - 0.5 ? 'half' : 'empty'));
+    for ($i = 0; $i < 5; $i++) {
+        $fill_tenths = max(0, min(10, $tenths - $i * 10));
+        $html .= minc_hiring_star($fill_tenths * 10);
     }
     return $html . '</span>';
 }

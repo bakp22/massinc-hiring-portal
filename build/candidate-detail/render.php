@@ -168,7 +168,7 @@ foreach ($stages as $key => $label) {
                         <ul class="massinc-links">
                             <?php foreach ($links as $link) : ?>
                                 <li class="massinc-link-row">
-                                    <?php echo minc_hiring_icon($link['icon']); ?>
+                                    <?php echo minc_hiring_icon('globe'); ?>
                                     <a class="massinc-link" href="<?php echo esc_url($link['href']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($link['label']); ?></a>
                                 </li>
                             <?php endforeach; ?>

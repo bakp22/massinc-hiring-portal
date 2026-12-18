@@ -3,32 +3,36 @@
 		'11,1.5 13.9,7.9 20.8,8.5 15.6,13.1 17.1,20 11,16.5 4.9,20 6.4,13.1 1.2,8.5 8.1,7.9';
 
 	// Same markup as minc_hiring_star() in inc/ats-view.php.
-	function starHtml( fill ) {
-		var svg =
+	function starHtml( fillPercent ) {
+		const svg =
 			'<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><polygon points="' +
 			STAR_POINTS +
 			'"/></svg>';
 		return (
-			'<span class="massinc-star is-' +
-			fill +
-			'">' +
+			'<span class="massinc-star">' +
 			svg +
-			'<span class="massinc-star-fill">' +
+			'<span class="massinc-star-fill" style="--star-fill: ' +
+			fillPercent +
+			'%">' +
 			svg +
 			'</span></span>'
 		);
 	}
 
-	// Five stars for an average, rounded to the nearest half.
-	function starsHtml( value ) {
-		var rounded = Math.round( value * 2 ) / 2;
-		var html = '<span class="massinc-stars" aria-hidden="true">';
-		for ( var i = 1; i <= 5; i++ ) {
-			html += starHtml(
-				rounded >= i ? 'full' : rounded >= i - 0.5 ? 'half' : 'empty'
-			);
+	// Round once so the fill matches the number beside the stars.
+	function ratingHtml( value ) {
+		const tenths = Math.round( value * 10 );
+		let html = '<span class="massinc-stars" aria-hidden="true">';
+		for ( let i = 0; i < 5; i++ ) {
+			const fillTenths = Math.max( 0, Math.min( 10, tenths - i * 10 ) );
+			html += starHtml( fillTenths * 10 );
 		}
-		return html + '</span>';
+		return (
+			html +
+			'</span><span class="massinc-rating-value">' +
+			( tenths / 10 ).toFixed( 1 ) +
+			'</span>'
+		);
 	}
 
 	function today() {
@@ -223,20 +227,14 @@
 			var sum = ratings.reduce( function ( carry, item ) {
 				return carry + item.score;
 			}, baseSum );
-			var avg = sum / total;
-			var number =
-				'<span class="massinc-rating-value">' +
-				avg.toFixed( 1 ) +
-				'</span>';
+			const average = ratingHtml( sum / total );
 			avgHeader.innerHTML =
-				starsHtml( avg ) +
-				number +
+				average +
 				'<span class="massinc-rating-count">(' +
 				plural( total, 'rating', 'ratings' ) +
 				')</span>';
 			avgOverall.innerHTML =
-				starsHtml( avg ) +
-				number +
+				average +
 				'<span class="massinc-rating-count">average of ' +
 				plural( total, 'reviewer', 'reviewers' ) +
 				'</span>';
@@ -260,11 +258,7 @@
 				);
 
 				var stars = el( 'span', 'massinc-rating' );
-				stars.innerHTML =
-					starsHtml( item.score ) +
-					'<span class="massinc-rating-value">' +
-					item.score.toFixed( 1 ) +
-					'</span>';
+				stars.innerHTML = ratingHtml( item.score );
 				var scoreBox = el( 'div', 'massinc-review-score' );
 				scoreBox.appendChild( stars );
 				scoreBox.appendChild(
