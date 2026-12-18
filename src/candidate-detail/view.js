@@ -3,34 +3,39 @@
 		'11,1.5 13.9,7.9 20.8,8.5 15.6,13.1 17.1,20 11,16.5 4.9,20 6.4,13.1 1.2,8.5 8.1,7.9';
 
 	// Same markup as minc_hiring_star() in inc/ats-view.php.
-	function starHtml( fillPercent ) {
+	function starHtml( fill ) {
 		const svg =
 			'<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><polygon points="' +
 			STAR_POINTS +
 			'"/></svg>';
 		return (
-			'<span class="massinc-star">' +
+			'<span class="massinc-star is-' +
+			fill +
+			'">' +
 			svg +
-			'<span class="massinc-star-fill" style="--star-fill: ' +
-			fillPercent +
-			'%">' +
+			'<span class="massinc-star-fill">' +
 			svg +
 			'</span></span>'
 		);
 	}
 
-	// Round once so the fill matches the number beside the stars.
+	// Any fractional part of the displayed rating gets one half star.
 	function ratingHtml( value ) {
-		const tenths = Math.round( value * 10 );
+		const rating = Math.round( value * 10 ) / 10;
 		let html = '<span class="massinc-stars" aria-hidden="true">';
-		for ( let i = 0; i < 5; i++ ) {
-			const fillTenths = Math.max( 0, Math.min( 10, tenths - i * 10 ) );
-			html += starHtml( fillTenths * 10 );
+		for ( let i = 1; i <= 5; i++ ) {
+			let fill = 'empty';
+			if ( rating >= i ) {
+				fill = 'full';
+			} else if ( rating > i - 1 ) {
+				fill = 'half';
+			}
+			html += starHtml( fill );
 		}
 		return (
 			html +
 			'</span><span class="massinc-rating-value">' +
-			( tenths / 10 ).toFixed( 1 ) +
+			rating.toFixed( 1 ) +
 			'</span>'
 		);
 	}

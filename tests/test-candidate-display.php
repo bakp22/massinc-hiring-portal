@@ -2,21 +2,24 @@
 
 class Test_Candidate_Display extends WP_UnitTestCase {
 
-    public function test_dashboard_star_fill_matches_the_displayed_average() {
+    public function test_dashboard_shows_one_half_star_for_any_displayed_fraction() {
+        $four_and_a_half = ['full', 'full', 'full', 'full', 'half'];
         $cases = [
-            [13 / 3, '4.3', [100, 100, 100, 100, 30]],
-            [14 / 3, '4.7', [100, 100, 100, 100, 70]],
-            [4.9, '4.9', [100, 100, 100, 100, 90]],
-            [2.5, '2.5', [100, 100, 50, 0, 0]],
-            [5, '5.0', [100, 100, 100, 100, 100]],
-            [null, 'Not rated yet', [0, 0, 0, 0, 0]],
+            [4.1, '4.1', $four_and_a_half],
+            [13 / 3, '4.3', $four_and_a_half],
+            [14 / 3, '4.7', $four_and_a_half],
+            [4.9, '4.9', $four_and_a_half],
+            [2.5, '2.5', ['full', 'full', 'half', 'empty', 'empty']],
+            [4.04, '4.0', ['full', 'full', 'full', 'full', 'empty']],
+            [5, '5.0', ['full', 'full', 'full', 'full', 'full']],
+            [null, 'Not rated yet', ['empty', 'empty', 'empty', 'empty', 'empty']],
         ];
 
         foreach ($cases as [$average, $label, $expected_fill]) {
             $html = minc_hiring_rating($average, $average === null ? 0 : 3);
             $this->assertStringContainsString('>' . $label . '</span>', $html);
-            preg_match_all('/--star-fill:\s*(\d+)%/', $html, $matches);
-            $this->assertSame($expected_fill, array_map('intval', $matches[1]), $label);
+            preg_match_all('/massinc-star is-(full|half|empty)/', $html, $matches);
+            $this->assertSame($expected_fill, $matches[1], $label);
         }
     }
 

@@ -516,23 +516,28 @@ function minc_hiring_get_candidate($id) {
 const MINC_HIRING_STAR_POINTS = '11,1.5 13.9,7.9 20.8,8.5 15.6,13.1 17.1,20 11,16.5 4.9,20 6.4,13.1 1.2,8.5 8.1,7.9';
 
 /**
- * Clip the filled layer to a percentage of the full-sized star.
+ * One star. $fill is 'full', 'half' or 'empty'. The filled layer is clipped
+ * with CSS, so no SVG ids are needed (many stars share a page).
  */
-function minc_hiring_star($fill_percent) {
+function minc_hiring_star($fill) {
     $svg = '<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><polygon points="' . MINC_HIRING_STAR_POINTS . '"/></svg>';
-    return '<span class="massinc-star">' . $svg
-        . '<span class="massinc-star-fill" style="--star-fill: ' . (int) $fill_percent . '%">' . $svg . '</span></span>';
+    return '<span class="massinc-star is-' . esc_attr($fill) . '">' . $svg . '<span class="massinc-star-fill">' . $svg . '</span></span>';
 }
 
 /**
- * Match the single decimal shown beside the stars.
+ * Any fractional part of the displayed rating gets one half star.
  */
 function minc_hiring_stars($value) {
-    $tenths = (int) round((float) $value * 10);
+    $rating = round((float) $value, 1);
     $html = '<span class="massinc-stars" aria-hidden="true">';
-    for ($i = 0; $i < 5; $i++) {
-        $fill_tenths = max(0, min(10, $tenths - $i * 10));
-        $html .= minc_hiring_star($fill_tenths * 10);
+    for ($i = 1; $i <= 5; $i++) {
+        $fill = 'empty';
+        if ($rating >= $i) {
+            $fill = 'full';
+        } elseif ($rating > $i - 1) {
+            $fill = 'half';
+        }
+        $html .= minc_hiring_star($fill);
     }
     return $html . '</span>';
 }
