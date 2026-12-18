@@ -265,6 +265,7 @@ a.massinc-nav-tab:focus-visible {
 .massinc-star {
     position: relative;
     display: inline-block;
+    flex: none;
     width: 22px;
     height: 22px;
     line-height: 0;
@@ -282,11 +283,7 @@ a.massinc-nav-tab:focus-visible {
 
 .massinc-star-fill {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 22px;
-    overflow: hidden;
+    inset: 0;
 }
 
 .massinc-star-fill svg {
@@ -294,8 +291,9 @@ a.massinc-nav-tab:focus-visible {
     stroke: var(--color-brand-default);
 }
 
-.massinc-star.is-half .massinc-star-fill { width: 50%; }
-.massinc-star.is-full .massinc-star-fill { width: 100%; }
+/* Keep both SVGs full size even when a theme limits them to their container. */
+.massinc-star.is-half .massinc-star-fill { clip-path: inset(0 50% 0 0); }
+.massinc-star.is-empty .massinc-star-fill { display: none; }
 
 .massinc-rating {
     display: inline-flex;
@@ -637,6 +635,7 @@ a.massinc-nav-tab:focus-visible {
     .massinc-nav-tabs {
         order: 3;
         width: 100%;
+        flex-wrap: wrap;
         gap: var(--spacing-lg);
     }
 }

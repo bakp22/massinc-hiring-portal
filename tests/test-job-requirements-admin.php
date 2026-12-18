@@ -132,12 +132,12 @@ class Test_Job_Requirements_Admin extends WP_UnitTestCase {
         $required = $this->job(['resume' => false, 'phone' => true, 'sample_url' => true]);
         $optional = $this->job(['resume' => false]);
         $response = $this->submit($required, [
-            'phone' => 'letters only', 'required_fields' => ['phone' => false, 'sample_url' => false],
+            'phone' => '   ', 'required_fields' => ['phone' => false, 'sample_url' => false],
         ]);
 
         $this->assertSame(400, $response->get_status());
         $errors = $response->as_error()->get_error_data()['params'];
-        $this->assertArrayHasKey('phone', $errors);
+        $this->assertSame('Please enter your phone number.', $errors['phone']);
         $this->assertArrayHasKey('sample_url', $errors);
         $this->assertNull(Candidate::get_by_email('taylor@example.com'));
         $this->assertSame(201, $this->submit($optional)->get_status());
