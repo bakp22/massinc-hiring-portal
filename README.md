@@ -2,6 +2,8 @@
 
 Welcome to the MassINC Hiring Portal plugin repository! This guide contains setup instructions, code architecture overview, engineering task assignments, and our Git workflow.
 
+Deploying to the live site? See [docs/deployment.md](docs/deployment.md).
+
 ---
 
 ## 1. Environment Setup (`wp-env`)
