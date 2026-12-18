@@ -190,7 +190,7 @@ class BotProtection {
      * entered, but never the IP address.
      */
     private static function log_honeypot_hit(\WP_REST_Request $request) {
-        $email = sanitize_email((string) $request->get_param('applicant_email'));
+        $email = strtolower(sanitize_email((string) $request->get_param('applicant_email')));
         self::log(sprintf(
             'Blocked application submission [reason=honeypot, time=%s, email=%s]',
             gmdate('Y-m-d\TH:i:s\Z'),
