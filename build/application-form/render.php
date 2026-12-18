@@ -111,7 +111,7 @@ $upload_fields = [
         <div class="massinc-field" data-field="phone" aria-live="polite">
             <label for="massinc-phone">Phone<?php if ($required_fields['phone']) : ?> <span aria-hidden="true">*</span><?php endif; ?></label>
             <input type="tel" id="massinc-phone" name="phone" autocomplete="tel" placeholder="e.g. (617) 555-0142" aria-describedby="massinc-phone-hint massinc-phone-error" <?php echo $required_fields['phone'] ? 'required' : ''; ?>>
-            <p class="massinc-field-hint" id="massinc-phone-hint"><?php echo $required_fields['phone'] ? '' : 'Optional. '; ?>Enter 10 or 11 digits, including any country code. We’ll only use it if we need to reach you quickly.</p>
+            <p class="massinc-field-hint" id="massinc-phone-hint">We’ll only use it if we need to reach you quickly.</p>
             <p class="massinc-field-error" id="massinc-phone-error" hidden></p>
         </div>
 
