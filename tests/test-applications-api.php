@@ -179,22 +179,44 @@ class Test_Applications_API extends WP_UnitTestCase {
         $this->assertSame(400, $response->get_status(), 'A present-but-empty/whitespace name should be rejected, not just a missing one.');
     }
 
-    public function test_phone_with_no_digits_is_stored_as_empty_string() {
-        $job_id = $this->create_open_job();
+    public function test_invalid_phone_is_rejected_even_when_optional() {
+        $params = [
+            'first_name'      => 'Jane',
+            'last_name'       => 'Doe',
+            'applicant_email' => 'invalidphone@example.com',
+            'confirm_email'   => 'invalidphone@example.com',
+            'job_id'          => $this->create_open_job(['required_fields' => ['resume' => false]]),
+        ];
 
+        foreach (['111-111-111', '123456789012', 'abc-not-a-number', '6175550100x', '---'] as $phone) {
+            $response = $this->dispatch_application($params + ['phone' => $phone], []);
+            $this->assertSame(400, $response->get_status(), $phone);
+            $this->assertSame('Please enter a phone number with 10 or 11 digits.', $response->get_data()['data']['params']['phone']);
+            $this->assertNull(Candidate::get_by_email($params['applicant_email']));
+        }
+    }
+
+    public static function formatted_phone_numbers() {
+        return [
+            ['111-111-1111', '1111111111'],
+            ['012.345.6789', '0123456789'],
+            ['+1 (617) 555-0142', '16175550142'],
+        ];
+    }
+
+    /** @dataProvider formatted_phone_numbers */
+    public function test_phone_is_stored_as_digits_including_country_code($phone, $expected) {
         $response = $this->dispatch_application([
             'first_name'      => 'Jane',
             'last_name'       => 'Doe',
-            'applicant_email' => 'garbagephone@example.com',
-            'confirm_email'   => 'garbagephone@example.com',
-            'phone'           => 'abc-not-a-number',
-            'job_id'          => $job_id,
-        ]);
+            'applicant_email' => 'phone@example.com',
+            'confirm_email'   => 'phone@example.com',
+            'phone'           => $phone,
+            'job_id'          => $this->create_open_job(['required_fields' => ['phone' => true, 'resume' => false]]),
+        ], []);
 
-        $this->assertSame(201, $response->get_status(), 'Phone has no format validation, so non-digit input should not be rejected.');
-
-        $candidate = Candidate::get_by_email('garbagephone@example.com');
-        $this->assertSame('', $candidate->get('phone'), 'A phone value with no digits should normalize to an empty string, not error.');
+        $this->assertSame(201, $response->get_status());
+        $this->assertSame($expected, Candidate::get_by_email('phone@example.com')->get('phone'));
     }
 
     public function test_phone_is_optional() {

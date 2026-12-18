@@ -373,6 +373,7 @@
 
     .massinc-detail-columns {
         flex-direction: column;
+        align-items: stretch;
     }
 
     .massinc-detail-sidebar {
@@ -384,7 +385,16 @@
         line-height: 40px;
     }
 
-    .massinc-review {
+    .massinc-material,
+    .massinc-review,
+    .massinc-overall,
+    .massinc-detail .massinc-rating {
         flex-wrap: wrap;
+    }
+
+    .massinc-material-info,
+    .massinc-review-info {
+        flex-basis: 9rem;
+        overflow-wrap: anywhere;
     }
 }

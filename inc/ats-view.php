@@ -332,8 +332,7 @@ function minc_hiring_get_links($application_id) {
 }
 
 /**
- * Display text, href and icon for a submitted link. The form stores links as
- * bare URLs with no label, so the icon is picked from the hostname.
+ * Display text and href for a submitted link.
  * Returns null for anything that isn't an http(s) URL.
  */
 function minc_hiring_link_info($url) {
@@ -343,20 +342,12 @@ function minc_hiring_link_info($url) {
     }
 
     $host = strtolower(preg_replace('/^www\./i', '', $parts['host']));
-    if ($host === 'linkedin.com' || substr($host, -13) === '.linkedin.com') {
-        $icon = 'linkedin';
-    } elseif ($host === 'github.com' || substr($host, -11) === '.github.com') {
-        $icon = 'github';
-    } else {
-        $icon = 'globe';
-    }
-
     $label = $host . rtrim($parts['path'] ?? '', '/');
     if (!empty($parts['query'])) {
         $label .= '?' . $parts['query'];
     }
 
-    return ['label' => $label, 'href' => $url, 'icon' => $icon];
+    return ['label' => $label, 'href' => $url];
 }
 
 /**
@@ -365,7 +356,7 @@ function minc_hiring_link_info($url) {
  */
 function minc_hiring_icon($name) {
     static $cache = [];
-    if (!in_array($name, ['linkedin', 'github', 'globe', 'user'], true)) {
+    if (!in_array($name, ['globe', 'user'], true)) {
         return '';
     }
     if (!isset($cache[$name])) {
@@ -534,13 +525,19 @@ function minc_hiring_star($fill) {
 }
 
 /**
- * Five stars for an average, rounded to the nearest half.
+ * Any fractional part of the displayed rating gets one half star.
  */
 function minc_hiring_stars($value) {
-    $value = round(((float) $value) * 2) / 2;
+    $rating = round((float) $value, 1);
     $html = '<span class="massinc-stars" aria-hidden="true">';
     for ($i = 1; $i <= 5; $i++) {
-        $html .= minc_hiring_star($value >= $i ? 'full' : ($value >= $i - 0.5 ? 'half' : 'empty'));
+        $fill = 'empty';
+        if ($rating >= $i) {
+            $fill = 'full';
+        } elseif ($rating > $i - 1) {
+            $fill = 'half';
+        }
+        $html .= minc_hiring_star($fill);
     }
     return $html . '</span>';
 }

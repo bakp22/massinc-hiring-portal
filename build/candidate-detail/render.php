@@ -160,6 +160,22 @@ foreach ($stages as $key => $label) {
                     <?php endforeach; ?>
                 </section>
 
+                <section class="massinc-card" aria-labelledby="massinc-links-title">
+                    <h2 class="massinc-card-title" id="massinc-links-title">Links</h2>
+                    <?php if (!$links) : ?>
+                        <p class="massinc-muted">No links were submitted.</p>
+                    <?php else : ?>
+                        <ul class="massinc-links">
+                            <?php foreach ($links as $link) : ?>
+                                <li class="massinc-link-row">
+                                    <?php echo minc_hiring_icon('globe'); ?>
+                                    <a class="massinc-link" href="<?php echo esc_url($link['href']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($link['label']); ?></a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+
                 <section class="massinc-card" aria-labelledby="massinc-ratings-title">
                     <h2 class="massinc-card-title" id="massinc-ratings-title">Ratings</h2>
 
@@ -273,22 +289,6 @@ foreach ($stages as $key => $label) {
                         <p class="massinc-field-error" data-stage-error role="alert" hidden></p>
                     <?php else : ?>
                         <p class="massinc-note-small">Only admins can change stages.</p>
-                    <?php endif; ?>
-                </section>
-
-                <section class="massinc-card" aria-labelledby="massinc-links-title">
-                    <h2 class="massinc-card-title" id="massinc-links-title">Links</h2>
-                    <?php if (!$links) : ?>
-                        <p class="massinc-muted">No links were submitted.</p>
-                    <?php else : ?>
-                        <ul class="massinc-links">
-                            <?php foreach ($links as $link) : ?>
-                                <li class="massinc-link-row">
-                                    <?php echo minc_hiring_icon($link['icon']); ?>
-                                    <a class="massinc-link" href="<?php echo esc_url($link['href']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($link['label']); ?></a>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
                     <?php endif; ?>
                 </section>
             </aside>
