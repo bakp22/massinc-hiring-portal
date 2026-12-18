@@ -97,12 +97,17 @@ class Test_Bot_Protection extends WP_UnitTestCase {
     private function submit(array $extra = []) {
         $n = ++$this->submission_count;
         $request = new WP_REST_Request('POST', '/massinc/v1/applications');
-        foreach (array_merge([
+        $params = array_merge([
             'first_name'      => 'Applicant',
             'last_name'       => 'Number' . $n,
             'applicant_email' => "applicant{$n}@example.com",
             'job_id'          => $this->job_id,
-        ], $extra) as $key => $value) {
+        ], $extra);
+        // confirm_email is required since #18; mirror applicant_email unless the test sets it.
+        if (!array_key_exists('confirm_email', $params)) {
+            $params['confirm_email'] = $params['applicant_email'];
+        }
+        foreach ($params as $key => $value) {
             $request->set_param($key, $value);
         }
         $request->set_file_params(['resume' => $this->make_upload()]);
