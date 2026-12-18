@@ -1,5 +1,5 @@
 <?php
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Job;
 
 /**
  * Covers GET /massinc/v1/jobs.

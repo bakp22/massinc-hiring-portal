@@ -1,5 +1,5 @@
 <?php
-use MassINC\StaffNames;
+use MassINC\Hiring\StaffNames;
 
 /**
  * Covers POST /massinc/v1/staff-names and the list behind the

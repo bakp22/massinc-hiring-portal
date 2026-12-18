@@ -1,7 +1,7 @@
 <?php
-namespace MassINC;
+namespace MassINC\Hiring;
 
-use MassINC\Models\Attachment;
+use MassINC\Hiring\Models\Attachment;
 
 defined('ABSPATH') || exit;
 
@@ -94,7 +94,7 @@ class Attachments {
      */
     public static function validate(array $files, array $links, ?array $required_fields = null) {
         $errors = [];
-        $required_fields = $required_fields ?? \MassINC\Models\Job::required_field_defaults();
+        $required_fields = $required_fields ?? \MassINC\Hiring\Models\Job::required_field_defaults();
 
         $required_messages = [
             'resume'          => 'Please attach your CV or resume.',

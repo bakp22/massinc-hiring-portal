@@ -1,7 +1,7 @@
 <?php
-use MassINC\Models\Application;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
 
 /**
  * The two kinds of account (administrator and Hiring Staff), who may change a

@@ -10,7 +10,7 @@
  */
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Attachment;
+use MassINC\Hiring\Models\Attachment;
 
 /**
  * ATS stages, in pipeline order.
@@ -208,12 +208,12 @@ function minc_hiring_job_type($text) {
  * Names offered in the "Select your name" dropdowns (reviewer and note
  * author). Staff share one sign-in, so reviewers say who they are on the page.
  * The saved list starts empty and staff add their own names from the page
- * (see MassINC\StaffNames); ?demo=1 uses the hi-fi's sample names instead.
+ * (see MassINC\Hiring\StaffNames); ?demo=1 uses the hi-fi's sample names instead.
  */
 function minc_hiring_get_staff_names() {
     return minc_hiring_is_demo()
         ? ['Dana Whitfield', 'Luis Ferrer', 'Nadia Chen']
-        : \MassINC\StaffNames::all();
+        : \MassINC\Hiring\StaffNames::all();
 }
 
 function minc_hiring_initials($name) {
@@ -452,7 +452,7 @@ function minc_hiring_get_candidates() {
         return minc_hiring_sample_candidates();
     }
 
-    $summaries = \MassINC\Models\Rating::summaries();
+    $summaries = \MassINC\Hiring\Models\Rating::summaries();
 
     $candidates = [];
     foreach ($rows as $row) {
@@ -503,14 +503,14 @@ function minc_hiring_get_candidate($id) {
                     'score'    => $rating->get_score(),
                     'date'     => minc_hiring_format_date($rating->get('updated_at')),
                 ];
-            }, \MassINC\Models\Rating::get_for_application($application_id));
+            }, \MassINC\Hiring\Models\Rating::get_for_application($application_id));
             $candidate['notes'] = array_map(function ($note) {
                 return [
                     'author' => (string) $note->get('author_name'),
                     'date'   => minc_hiring_format_date($note->get('created_at')),
                     'text'   => (string) $note->get('body'),
                 ];
-            }, \MassINC\Models\Note::get_for_application($application_id));
+            }, \MassINC\Hiring\Models\Note::get_for_application($application_id));
         }
 
         return $candidate;
