@@ -74,11 +74,11 @@ Every email delivery attempt is recorded in the `wp_massinc_notifications` table
 Adding a new automated email trigger takes two steps:
 
 ### Step 1: Register the Trigger
-Register your trigger using `\MassINC\Notifications::register_trigger()` (or the `massinc_email_triggers` filter). Once registered, its template automatically appears in **Hiring → Email Notifications** so staff can edit its subject or HTML body without future code changes.
+Register your trigger using `\MassINC\Hiring\Notifications::register_trigger()` (or the `massinc_email_triggers` filter). Once registered, its template automatically appears in **Hiring → Email Notifications** so staff can edit its subject or HTML body without future code changes.
 
 ```php
 add_action('init', function () {
-    \MassINC\Notifications::register_trigger('application_status_interview', [
+    \MassINC\Hiring\Notifications::register_trigger('application_status_interview', [
         'label'          => 'Applicant Interview Invitation',
         'description'    => 'Sent to the applicant when their application status moves to interview.',
         'recipient_type' => 'applicant',
@@ -90,7 +90,7 @@ add_action('init', function () {
 ```
 
 ### Step 2: Dispatch the Trigger from a WordPress Action Hook
-When the domain event occurs (for example, when an application's status is updated), build the variable context and call `\MassINC\Notifications::dispatch_trigger()`:
+When the domain event occurs (for example, when an application's status is updated), build the variable context and call `\MassINC\Hiring\Notifications::dispatch_trigger()`:
 
 ```php
 add_action('massinc_application_status_changed', function ($application_id, $new_status) {
@@ -98,12 +98,12 @@ add_action('massinc_application_status_changed', function ($application_id, $new
         return;
     }
 
-    $context = \MassINC\Notifications::build_application_context($application_id);
+    $context = \MassINC\Hiring\Notifications::build_application_context($application_id);
     if (!$context) {
         return;
     }
 
-    \MassINC\Notifications::dispatch_trigger(
+    \MassINC\Hiring\Notifications::dispatch_trigger(
         'application_status_interview',
         $context['candidate_email'],
         $context,

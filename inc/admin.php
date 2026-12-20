@@ -1,8 +1,8 @@
 <?php
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Attachment;
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Attachment;
+use MassINC\Hiring\Models\Job;
 
 function minc_hiring_register_admin() {
     add_action('admin_menu', function () {
@@ -135,7 +135,7 @@ function minc_hiring_admin_applications_page() {
     <?php
 }
 
-/** Links to private downloads stay behind the existing staff permission check. */
+/** Links to private previews and downloads stay behind the existing staff permission check. */
 function minc_hiring_admin_application_files(array $attachments) {
     if (!$attachments) {
         echo '<span>No files or links submitted.</span>';
@@ -148,23 +148,36 @@ function minc_hiring_admin_application_files(array $attachments) {
         Attachment::KIND_WRITING_SAMPLE => 'Writing sample',
         Attachment::KIND_LINK           => 'Link',
     ];
+    $nonce = wp_create_nonce('wp_rest');
     echo '<ul class="minc-application-files">';
     foreach ($attachments as $attachment) {
         $label = $labels[$attachment->get_kind()] ?? 'File';
         if ($attachment->is_link()) {
             $url = (string) $attachment->get('url');
-            $name = $url;
+            ?>
+            <li><strong><?php echo esc_html($label); ?>:</strong> <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($url); ?><span class="screen-reader-text"> (opens in a new tab)</span></a></li>
+            <?php
         } else {
-            $url = add_query_arg(
+            $attachment_id = $attachment->get_id();
+            $preview_url = add_query_arg(
                 '_wpnonce',
-                wp_create_nonce('wp_rest'),
-                rest_url('massinc/v1/attachments/' . $attachment->get_id() . '/download')
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/preview')
             );
-            $name = $attachment->get('original_name') ?: 'Download file';
+            $download_url = add_query_arg(
+                '_wpnonce',
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/download')
+            );
+            $name = $attachment->get('original_name') ?: 'View file';
+            ?>
+            <li>
+                <strong><?php echo esc_html($label); ?>:</strong>
+                <a href="<?php echo esc_url($preview_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($name); ?><span class="screen-reader-text"> (preview in a new tab)</span></a>
+                (<a href="<?php echo esc_url($download_url); ?>">Download<span class="screen-reader-text"> <?php echo esc_html($name); ?></span></a>)
+            </li>
+            <?php
         }
-        ?>
-        <li><strong><?php echo esc_html($label); ?>:</strong> <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($name); ?><span class="screen-reader-text"> (opens in a new tab)</span></a></li>
-        <?php
     }
     echo '</ul>';
 }
@@ -182,11 +195,11 @@ function minc_hiring_admin_emails_page() {
         $raw_templates = isset($_POST['templates']) && is_array($_POST['templates'])
             ? wp_unslash($_POST['templates'])
             : [];
-        \MassINC\Notifications::save_templates($raw_templates);
+        \MassINC\Hiring\Notifications::save_templates($raw_templates);
 
         if (isset($_POST['staff_notification_email'])) {
             $staff_email = sanitize_text_field(wp_unslash($_POST['staff_notification_email']));
-            update_option(\MassINC\Notifications::OPTION_STAFF_EMAIL, $staff_email);
+            update_option(\MassINC\Hiring\Notifications::OPTION_STAFF_EMAIL, $staff_email);
         }
 
         echo '<div class="notice notice-success"><p>Email notification templates saved.</p></div>';
@@ -198,7 +211,7 @@ function minc_hiring_admin_emails_page() {
         wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'minc_retry_notification')
     ) {
         $notification_id = absint($_POST['notification_id']);
-        $retried = \MassINC\Notifications::retry_notification($notification_id);
+        $retried = \MassINC\Hiring\Notifications::retry_notification($notification_id);
         if ($retried) {
             echo '<div class="notice notice-success"><p>Notification #' . esc_html((string) $notification_id) . ' resent successfully.</p></div>';
         } else {
@@ -206,11 +219,11 @@ function minc_hiring_admin_emails_page() {
         }
     }
 
-    $triggers     = \MassINC\Notifications::get_triggers();
-    $logs         = \MassINC\Notifications::get_recent_logs(50);
-    $has_api_key  = \MassINC\Notifications::get_api_key() !== '';
-    $staff_option = (string) get_option(\MassINC\Notifications::OPTION_STAFF_EMAIL, '');
-    $env_staff    = \MassINC\Notifications::get_env('MASSINC_STAFF_NOTIFICATION_EMAIL', '');
+    $triggers     = \MassINC\Hiring\Notifications::get_triggers();
+    $logs         = \MassINC\Hiring\Notifications::get_recent_logs(50);
+    $has_api_key  = \MassINC\Hiring\Notifications::get_api_key() !== '';
+    $staff_option = (string) get_option(\MassINC\Hiring\Notifications::OPTION_STAFF_EMAIL, '');
+    $env_staff    = \MassINC\Hiring\Notifications::get_env('MASSINC_STAFF_NOTIFICATION_EMAIL', '');
     ?>
     <div class="wrap">
         <h1>Hiring — Email Notifications (Resend)</h1>
@@ -227,11 +240,11 @@ function minc_hiring_admin_emails_page() {
             </p>
             <p>
                 <strong>Sender:</strong>
-                <?php echo esc_html(\MassINC\Notifications::get_from_name() . ' <' . \MassINC\Notifications::get_from_email() . '>'); ?>
+                <?php echo esc_html(\MassINC\Hiring\Notifications::get_from_name() . ' <' . \MassINC\Hiring\Notifications::get_from_email() . '>'); ?>
             </p>
             <p>
                 <strong>Active Staff Recipients:</strong>
-                <code><?php echo esc_html(implode(', ', \MassINC\Notifications::get_staff_recipient_emails())); ?></code>
+                <code><?php echo esc_html(implode(', ', \MassINC\Hiring\Notifications::get_staff_recipient_emails())); ?></code>
             </p>
         </div>
 

@@ -553,6 +553,177 @@
 		sync();
 	}
 
+	// In-page file preview modal for submitted PDF and DOCX materials.
+	function initPreview( root ) {
+		var modal = root.querySelector( '[data-preview-modal]' );
+		if ( ! modal ) {
+			return;
+		}
+
+		var dialog = modal.querySelector( '[data-preview-dialog]' );
+		var badge = modal.querySelector( '[data-preview-badge]' );
+		var title = modal.querySelector( '[data-preview-title]' );
+		var openLink = modal.querySelector( '[data-preview-open]' );
+		var downloadLink = modal.querySelector( '[data-preview-download]' );
+		var closeButton = modal.querySelector( 'button[data-preview-close]' );
+		var loading = modal.querySelector( '[data-preview-loading]' );
+		var empty = modal.querySelector( '[data-preview-empty]' );
+		var stage = modal.querySelector( '[data-preview-stage]' );
+		var lastTrigger = null;
+		var previousOverflow = '';
+
+		function focusableElements() {
+			return Array.prototype.slice
+				.call(
+					dialog.querySelectorAll(
+						'a[href]:not([hidden]), button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])'
+					)
+				)
+				.filter( function ( node ) {
+					return ! node.hidden && node.offsetParent !== null;
+				} );
+		}
+
+		function closeModal() {
+			if ( modal.hidden ) {
+				return;
+			}
+			modal.hidden = true;
+			stage.textContent = '';
+			loading.hidden = true;
+			empty.hidden = true;
+			empty.textContent = '';
+			document.body.style.overflow = previousOverflow;
+			if ( lastTrigger && typeof lastTrigger.focus === 'function' ) {
+				lastTrigger.focus();
+			}
+			lastTrigger = null;
+		}
+
+		function openModal( trigger ) {
+			var name = trigger.getAttribute( 'data-preview-name' ) || 'File';
+			var ext = (
+				trigger.getAttribute( 'data-preview-ext' ) || 'FILE'
+			).toUpperCase();
+			var previewUrl = trigger.getAttribute( 'data-preview-url' ) || '';
+			var downloadUrl = trigger.getAttribute( 'data-download-url' ) || '';
+
+			lastTrigger = trigger;
+			badge.textContent = ext;
+			title.textContent = name;
+
+			if ( previewUrl ) {
+				openLink.href = previewUrl;
+				openLink.hidden = false;
+			} else {
+				openLink.removeAttribute( 'href' );
+				openLink.hidden = true;
+			}
+
+			if ( downloadUrl ) {
+				downloadLink.href = downloadUrl;
+				downloadLink.hidden = false;
+			} else {
+				downloadLink.removeAttribute( 'href' );
+				downloadLink.hidden = true;
+			}
+
+			stage.textContent = '';
+			empty.textContent = '';
+			empty.hidden = true;
+
+			if ( ! previewUrl ) {
+				loading.hidden = true;
+				stage.hidden = true;
+				empty.appendChild(
+					el(
+						'p',
+						'massinc-preview-empty-title',
+						'Sample file preview'
+					)
+				);
+				empty.appendChild(
+					el(
+						'p',
+						'massinc-muted',
+						'Open a real candidate application to preview submitted PDF and DOCX files without downloading them.'
+					)
+				);
+				empty.hidden = false;
+			} else {
+				loading.hidden = false;
+				stage.hidden = false;
+				var frame = document.createElement( 'iframe' );
+				frame.className = 'massinc-preview-frame';
+				frame.title = 'Preview of ' + name;
+				// DOCX previews are server-rendered HTML and stay sandboxed; PDFs need the browser's built-in PDF viewer.
+				if ( ext === 'DOCX' ) {
+					frame.setAttribute(
+						'sandbox',
+						'allow-popups allow-popups-to-escape-sandbox'
+					);
+				}
+				frame.addEventListener( 'load', function () {
+					loading.hidden = true;
+				} );
+				frame.src = previewUrl;
+				stage.appendChild( frame );
+			}
+
+			previousOverflow = document.body.style.overflow;
+			document.body.style.overflow = 'hidden';
+			modal.hidden = false;
+			if ( closeButton ) {
+				closeButton.focus();
+			} else {
+				dialog.focus();
+			}
+		}
+
+		root.querySelectorAll( '[data-preview-trigger]' ).forEach(
+			function ( button ) {
+				button.addEventListener( 'click', function () {
+					openModal( button );
+				} );
+			}
+		);
+
+		modal
+			.querySelectorAll( '[data-preview-close]' )
+			.forEach( function ( control ) {
+				control.addEventListener( 'click', closeModal );
+			} );
+
+		document.addEventListener( 'keydown', function ( event ) {
+			if ( modal.hidden ) {
+				return;
+			}
+			if ( event.key === 'Escape' ) {
+				event.preventDefault();
+				closeModal();
+				return;
+			}
+			if ( event.key === 'Tab' ) {
+				var items = focusableElements();
+				if ( ! items.length ) {
+					return;
+				}
+				var first = items[ 0 ];
+				var last = items[ items.length - 1 ];
+				if ( event.shiftKey && document.activeElement === first ) {
+					event.preventDefault();
+					last.focus();
+				} else if (
+					! event.shiftKey &&
+					document.activeElement === last
+				) {
+					event.preventDefault();
+					first.focus();
+				}
+			}
+		} );
+	}
+
 	document
 		.querySelectorAll( '.massinc-detail[data-state]' )
 		.forEach( function ( root ) {
@@ -560,5 +731,6 @@
 			initRatings( root, dd );
 			initNotes( root, dd );
 			initStage( root, dd );
+			initPreview( root );
 		} );
 } )();

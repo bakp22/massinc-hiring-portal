@@ -1,9 +1,9 @@
 <?php
-use MassINC\Attachments;
-use MassINC\Models\Application;
-use MassINC\Models\Job;
-use MassINC\Models\Note;
-use MassINC\Models\Rating;
+use MassINC\Hiring\Attachments;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Job;
+use MassINC\Hiring\Models\Note;
+use MassINC\Hiring\Models\Rating;
 
 class Test_Multiple_Positions extends WP_UnitTestCase {
 

@@ -1,8 +1,8 @@
 <?php
-use MassINC\Models\Application;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
-use MassINC\StaffNames;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
+use MassINC\Hiring\StaffNames;
 
 /**
  * What the shared Hiring Staff account can and can't do, end to end:

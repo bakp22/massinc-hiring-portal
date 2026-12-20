@@ -4,7 +4,7 @@
  */
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Job;
 
 // The job list links here with ?job_id=; the block's jobId setting is the fallback.
 $job_id = isset($_GET['job_id']) ? absint($_GET['job_id']) : 0;
@@ -31,14 +31,14 @@ $wrapper_attributes = get_block_wrapper_attributes([
 ]);
 
 // Cloudflare Turnstile ("are you human?" check), only when its keys are set.
-$turnstile_site_key = \MassINC\BotProtection::turnstile_enabled()
-    ? \MassINC\BotProtection::turnstile_site_key()
+$turnstile_site_key = \MassINC\Hiring\BotProtection::turnstile_enabled()
+    ? \MassINC\Hiring\BotProtection::turnstile_site_key()
     : '';
 if ($turnstile_site_key) {
     // Cloudflare asks that this script is loaded from their URL, unversioned.
     wp_enqueue_script(
         'massinc-turnstile',
-        \MassINC\BotProtection::TURNSTILE_SCRIPT_URL,
+        \MassINC\Hiring\BotProtection::TURNSTILE_SCRIPT_URL,
         [],
         null,
         ['in_footer' => true, 'strategy' => 'defer']
@@ -79,7 +79,7 @@ $upload_fields = [
         <?php // Honeypot: moved off-screen by CSS and skipped by keyboard and screen readers, so only bots fill it in. ?>
         <div class="massinc-hp" aria-hidden="true">
             <label for="massinc-hp-field">Leave this field empty</label>
-            <input type="text" id="massinc-hp-field" name="<?php echo esc_attr(\MassINC\BotProtection::HONEYPOT_FIELD); ?>" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <input type="text" id="massinc-hp-field" name="<?php echo esc_attr(\MassINC\Hiring\BotProtection::HONEYPOT_FIELD); ?>" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
         </div>
 
         <div class="massinc-field" data-field="first_name">

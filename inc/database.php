@@ -1,5 +1,5 @@
 <?php
-namespace MassINC;
+namespace MassINC\Hiring;
 
 defined('ABSPATH') || exit;
 

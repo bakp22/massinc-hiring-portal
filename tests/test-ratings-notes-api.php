@@ -1,10 +1,10 @@
 <?php
-use MassINC\Models\Application;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
-use MassINC\Models\Note;
-use MassINC\Models\Rating;
-use MassINC\StaffNames;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
+use MassINC\Hiring\Models\Note;
+use MassINC\Hiring\Models\Rating;
+use MassINC\Hiring\StaffNames;
 
 /**
  * Covers POST /massinc/v1/applications/{id}/ratings and /notes, and how saved

@@ -10,7 +10,7 @@
  */
 defined('ABSPATH') || exit;
 
-use MassINC\Models\Attachment;
+use MassINC\Hiring\Models\Attachment;
 
 /**
  * ATS stages, in pipeline order.
@@ -208,12 +208,12 @@ function minc_hiring_job_type($text) {
  * Names offered in the "Select your name" dropdowns (reviewer and note
  * author). Staff share one sign-in, so reviewers say who they are on the page.
  * The saved list starts empty and staff add their own names from the page
- * (see MassINC\StaffNames); ?demo=1 uses the hi-fi's sample names instead.
+ * (see MassINC\Hiring\StaffNames); ?demo=1 uses the hi-fi's sample names instead.
  */
 function minc_hiring_get_staff_names() {
     return minc_hiring_is_demo()
         ? ['Dana Whitfield', 'Luis Ferrer', 'Nadia Chen']
-        : \MassINC\StaffNames::all();
+        : \MassINC\Hiring\StaffNames::all();
 }
 
 function minc_hiring_initials($name) {
@@ -236,11 +236,11 @@ function minc_hiring_format_date($mysql) {
  */
 function minc_hiring_sample_candidates() {
     $materials = [
-        ['name' => 'resume.pdf', 'ext' => 'PDF', 'meta' => '245 KB · Uploaded 12 Aug 2026', 'href' => '', 'action' => 'Download'],
-        ['name' => 'cv.pdf', 'ext' => 'PDF', 'meta' => '190 KB · Uploaded 12 Aug 2026', 'href' => '', 'action' => 'Download'],
-        ['name' => 'beacon-housing-series.pdf', 'ext' => 'PDF', 'meta' => '1.2 MB · Uploaded 12 Aug 2026', 'href' => '', 'action' => 'Download'],
-        ['name' => 'chelsea-budget-explainer.pdf', 'ext' => 'PDF', 'meta' => '840 KB · Uploaded 12 Aug 2026', 'href' => '', 'action' => 'Download'],
-        ['name' => 'lynn-schools-feature.docx', 'ext' => 'DOCX', 'meta' => '310 KB · Uploaded 12 Aug 2026', 'href' => '', 'action' => 'Download'],
+        ['name' => 'resume.pdf', 'ext' => 'PDF', 'meta' => '245 KB · Uploaded 12 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
+        ['name' => 'cv.pdf', 'ext' => 'PDF', 'meta' => '190 KB · Uploaded 12 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
+        ['name' => 'beacon-housing-series.pdf', 'ext' => 'PDF', 'meta' => '1.2 MB · Uploaded 12 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
+        ['name' => 'chelsea-budget-explainer.pdf', 'ext' => 'PDF', 'meta' => '840 KB · Uploaded 12 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
+        ['name' => 'lynn-schools-feature.docx', 'ext' => 'DOCX', 'meta' => '310 KB · Uploaded 12 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
     ];
 
     $rows = [
@@ -283,8 +283,8 @@ function minc_hiring_sample_candidates() {
     foreach ($candidates as &$candidate) {
         if ($candidate['id'] === 'sample-maya-data') {
             $candidate['materials'] = [
-                ['name' => 'maya-okonkwo-resume.pdf', 'ext' => 'PDF', 'meta' => '228 KB · Uploaded 15 Aug 2026', 'href' => '', 'action' => 'Download'],
-                ['name' => 'data-reporting-cover-letter.pdf', 'ext' => 'PDF', 'meta' => '96 KB · Uploaded 15 Aug 2026', 'href' => '', 'action' => 'Download'],
+                ['name' => 'maya-okonkwo-resume.pdf', 'ext' => 'PDF', 'meta' => '228 KB · Uploaded 15 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
+                ['name' => 'data-reporting-cover-letter.pdf', 'ext' => 'PDF', 'meta' => '96 KB · Uploaded 15 Aug 2026', 'href' => '', 'preview_href' => '', 'action' => 'Download'],
             ];
             continue;
         }
@@ -381,11 +381,12 @@ function minc_hiring_rating_options() {
 
 /**
  * Stored files for an application, shaped for the Materials card.
- * Files download through the permission-checked REST route. Links are shown
- * separately (see minc_hiring_get_links()).
+ * Files preview and download through permission-checked REST routes. Links are
+ * shown separately (see minc_hiring_get_links()).
  */
 function minc_hiring_get_materials($application_id) {
     $materials = [];
+    $nonce = wp_create_nonce('wp_rest');
     foreach (Attachment::get_for_application($application_id) as $attachment) {
         if ($attachment->is_link()) {
             continue;
@@ -393,16 +394,22 @@ function minc_hiring_get_materials($application_id) {
 
         $uploaded = minc_hiring_format_date($attachment->get('created_at'));
         $name = (string) $attachment->get('original_name');
+        $attachment_id = $attachment->get_id();
         $materials[] = [
-            'name'   => $name,
-            'ext'    => strtoupper(pathinfo($name, PATHINFO_EXTENSION)) ?: 'FILE',
-            'meta'   => minc_hiring_format_bytes((int) $attachment->get('size_bytes')) . ' · Uploaded ' . $uploaded,
-            'href'   => add_query_arg(
+            'name'         => $name,
+            'ext'          => strtoupper(pathinfo($name, PATHINFO_EXTENSION)) ?: 'FILE',
+            'meta'         => minc_hiring_format_bytes((int) $attachment->get('size_bytes')) . ' · Uploaded ' . $uploaded,
+            'href'         => add_query_arg(
                 '_wpnonce',
-                wp_create_nonce('wp_rest'),
-                rest_url('massinc/v1/attachments/' . $attachment->get_id() . '/download')
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/download')
             ),
-            'action' => 'Download',
+            'preview_href' => add_query_arg(
+                '_wpnonce',
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/preview')
+            ),
+            'action'       => 'Download',
         ];
     }
     return $materials;
@@ -443,7 +450,7 @@ function minc_hiring_get_candidates() {
         return minc_hiring_sample_candidates();
     }
 
-    $summaries = \MassINC\Models\Rating::summaries();
+    $summaries = \MassINC\Hiring\Models\Rating::summaries();
 
     $candidates = [];
     foreach ($rows as $row) {
@@ -494,14 +501,14 @@ function minc_hiring_get_candidate($id) {
                     'score'    => $rating->get_score(),
                     'date'     => minc_hiring_format_date($rating->get('updated_at')),
                 ];
-            }, \MassINC\Models\Rating::get_for_application($application_id));
+            }, \MassINC\Hiring\Models\Rating::get_for_application($application_id));
             $candidate['notes'] = array_map(function ($note) {
                 return [
                     'author' => (string) $note->get('author_name'),
                     'date'   => minc_hiring_format_date($note->get('created_at')),
                     'text'   => (string) $note->get('body'),
                 ];
-            }, \MassINC\Models\Note::get_for_application($application_id));
+            }, \MassINC\Hiring\Models\Note::get_for_application($application_id));
         }
 
         return $candidate;
