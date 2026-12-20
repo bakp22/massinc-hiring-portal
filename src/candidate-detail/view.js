@@ -4,7 +4,7 @@
 
 	// Same markup as minc_hiring_star() in inc/ats-view.php.
 	function starHtml( fill ) {
-		var svg =
+		const svg =
 			'<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><polygon points="' +
 			STAR_POINTS +
 			'"/></svg>';
@@ -19,16 +19,25 @@
 		);
 	}
 
-	// Five stars for an average, rounded to the nearest half.
-	function starsHtml( value ) {
-		var rounded = Math.round( value * 2 ) / 2;
-		var html = '<span class="massinc-stars" aria-hidden="true">';
-		for ( var i = 1; i <= 5; i++ ) {
-			html += starHtml(
-				rounded >= i ? 'full' : rounded >= i - 0.5 ? 'half' : 'empty'
-			);
+	// Any fractional part of the displayed rating gets one half star.
+	function ratingHtml( value ) {
+		const rating = Math.round( value * 10 ) / 10;
+		let html = '<span class="massinc-stars" aria-hidden="true">';
+		for ( let i = 1; i <= 5; i++ ) {
+			let fill = 'empty';
+			if ( rating >= i ) {
+				fill = 'full';
+			} else if ( rating > i - 1 ) {
+				fill = 'half';
+			}
+			html += starHtml( fill );
 		}
-		return html + '</span>';
+		return (
+			html +
+			'</span><span class="massinc-rating-value">' +
+			rating.toFixed( 1 ) +
+			'</span>'
+		);
 	}
 
 	function today() {
@@ -223,20 +232,14 @@
 			var sum = ratings.reduce( function ( carry, item ) {
 				return carry + item.score;
 			}, baseSum );
-			var avg = sum / total;
-			var number =
-				'<span class="massinc-rating-value">' +
-				avg.toFixed( 1 ) +
-				'</span>';
+			const average = ratingHtml( sum / total );
 			avgHeader.innerHTML =
-				starsHtml( avg ) +
-				number +
+				average +
 				'<span class="massinc-rating-count">(' +
 				plural( total, 'rating', 'ratings' ) +
 				')</span>';
 			avgOverall.innerHTML =
-				starsHtml( avg ) +
-				number +
+				average +
 				'<span class="massinc-rating-count">average of ' +
 				plural( total, 'reviewer', 'reviewers' ) +
 				'</span>';
@@ -260,11 +263,7 @@
 				);
 
 				var stars = el( 'span', 'massinc-rating' );
-				stars.innerHTML =
-					starsHtml( item.score ) +
-					'<span class="massinc-rating-value">' +
-					item.score.toFixed( 1 ) +
-					'</span>';
+				stars.innerHTML = ratingHtml( item.score );
 				var scoreBox = el( 'div', 'massinc-review-score' );
 				scoreBox.appendChild( stars );
 				scoreBox.appendChild(

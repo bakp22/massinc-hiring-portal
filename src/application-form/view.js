@@ -1,7 +1,7 @@
 ( function () {
 	var MAX_BYTES = 10 * 1024 * 1024;
 	var MAX_LINKS = 5;
-	var EMAIL_MATCH_DELAY_MS = 500;
+	const VALIDATION_DELAY_MS = 500;
 	var ALLOWED_EXTENSIONS = [ 'pdf', 'docx' ];
 	var EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -172,6 +172,7 @@
 		var submit = block.querySelector( '.massinc-submit' );
 		var emailInput = form.elements.applicant_email;
 		var confirmEmailInput = form.elements.confirm_email;
+		const phoneInput = form.elements.phone;
 		var confirmation = block.querySelector( '.massinc-confirmation-note' );
 		// Only present when Cloudflare Turnstile is turned on (see render.php).
 		var turnstileWidget = block.querySelector( '.cf-turnstile' );
@@ -248,56 +249,90 @@
 			addLink.hidden = sampleLinks().length >= MAX_LINKS;
 		} );
 
-		var confirmEmailField = fieldFor( 'confirm_email' );
-		var confirmEmailError = confirmEmailField.querySelector(
-			'.massinc-field-error'
-		);
-		var emailMatchTimer;
+		// Delay new errors while typing, but clear a corrected field immediately.
+		function watchField( field, inputs, getError, isReady ) {
+			const error = field.querySelector( '.massinc-field-error' );
+			let timer;
 
-		function emailConfirmationError( email, confirmEmail ) {
+			function update( event ) {
+				clearTimeout( timer );
+				const message = getError();
+				if ( message === error.textContent ) {
+					return;
+				}
+				if ( ! message || ! isReady( event.type ) ) {
+					setFieldError( field, '' );
+					return;
+				}
+				if ( event.type === 'blur' ) {
+					setFieldError( field, message );
+					return;
+				}
+
+				setFieldError( field, '' );
+				timer = setTimeout( function () {
+					setFieldError( field, message );
+				}, VALIDATION_DELAY_MS );
+			}
+
+			inputs.forEach( function ( input ) {
+				input.addEventListener( 'input', update );
+				input.addEventListener( 'blur', update );
+			} );
+			form.addEventListener( 'submit', function () {
+				clearTimeout( timer );
+			} );
+		}
+
+		function emailConfirmationError() {
+			const confirmEmail = confirmEmailInput.value.trim();
 			if ( ! confirmEmail ) {
 				return 'Please confirm your email address.';
 			}
+			const email = emailInput.value.trim();
 			if ( email && email.toLowerCase() !== confirmEmail.toLowerCase() ) {
 				return "Email addresses don't match.";
 			}
 			return '';
 		}
 
-		function updateEmailMatch( event ) {
-			clearTimeout( emailMatchTimer );
-			var email = emailInput.value.trim();
-			var confirmEmail = confirmEmailInput.value.trim();
-			var message = emailConfirmationError( email, confirmEmail );
-			if ( message === confirmEmailError.textContent ) {
-				return;
+		function phoneError() {
+			const value = phoneInput.value.trim();
+			if ( ! value ) {
+				return phoneInput.required
+					? 'Please enter your phone number.'
+					: '';
 			}
-
-			// Clear corrections immediately. Leave required-field errors to submit.
-			if ( ! message || ! confirmEmail ) {
-				setFieldError( confirmEmailField, '' );
-				return;
+			const phone = value.replace( /[\s().-]/g, '' );
+			if ( ! /^\+?[0-9]{10,11}$/.test( phone ) ) {
+				return 'Please enter a phone number with 10 or 11 digits.';
 			}
-			if ( event.type === 'blur' ) {
-				setFieldError( confirmEmailField, message );
-				return;
-			}
-
-			setFieldError( confirmEmailField, '' );
-			if (
-				EMAIL_PATTERN.test( email ) &&
-				EMAIL_PATTERN.test( confirmEmail )
-			) {
-				emailMatchTimer = setTimeout( function () {
-					setFieldError( confirmEmailField, message );
-				}, EMAIL_MATCH_DELAY_MS );
-			}
+			return '';
 		}
 
-		[ emailInput, confirmEmailInput ].forEach( function ( input ) {
-			input.addEventListener( 'input', updateEmailMatch );
-			input.addEventListener( 'blur', updateEmailMatch );
-		} );
+		watchField(
+			fieldFor( 'confirm_email' ),
+			[ emailInput, confirmEmailInput ],
+			emailConfirmationError,
+			function ( eventType ) {
+				const confirmEmail = confirmEmailInput.value.trim();
+				if ( eventType === 'blur' ) {
+					return confirmEmail !== '';
+				}
+				return (
+					EMAIL_PATTERN.test( emailInput.value.trim() ) &&
+					EMAIL_PATTERN.test( confirmEmail )
+				);
+			}
+		);
+		watchField(
+			fieldFor( 'phone' ),
+			[ phoneInput ],
+			phoneError,
+			function ( eventType ) {
+				return eventType === 'blur' || phoneInput.value.trim() !== '';
+			}
+		);
 
 		emailInput.addEventListener( 'input', function () {
 			var value = emailInput.value.trim();
@@ -337,23 +372,16 @@
 				setFieldError( fieldFor( 'applicant_email' ), '' );
 			}
 
-			clearTimeout( emailMatchTimer );
-			var confirmationError = emailConfirmationError(
-				email,
-				confirmEmailInput.value.trim()
-			);
+			const confirmationError = emailConfirmationError();
 			if ( confirmationError ) {
 				fail( 'confirm_email', confirmationError );
 			} else {
-				setFieldError( confirmEmailField, '' );
+				setFieldError( fieldFor( 'confirm_email' ), '' );
 			}
 
-			var phoneInput = form.elements.phone;
-			if (
-				phoneInput.required &&
-				! phoneInput.value.replace( /\D/g, '' )
-			) {
-				fail( 'phone', 'Please enter your phone number.' );
+			const phoneMessage = phoneError();
+			if ( phoneMessage ) {
+				fail( 'phone', phoneMessage );
 			} else {
 				setFieldError( fieldFor( 'phone' ), '' );
 			}
@@ -519,7 +547,7 @@
 			body.append( 'last_name', form.elements.last_name.value.trim() );
 			body.append( 'applicant_email', emailInput.value.trim() );
 			body.append( 'confirm_email', confirmEmailInput.value.trim() );
-			body.append( 'phone', form.elements.phone.value.trim() );
+			body.append( 'phone', phoneInput.value.trim() );
 			body.append( 'job_id', form.elements.job_id.value );
 			// Honeypot: always empty for people (see render.php).
 			body.append(

@@ -158,11 +158,8 @@ class API {
                     },
                 ],
                 'phone' => [
-                    'type'              => 'string',
-                    'required'          => false,
-                    'sanitize_callback' => function ($value) {
-                        return preg_replace('/\D/', '', sanitize_text_field($value));
-                    },
+                    'type'     => 'string',
+                    'required' => false,
                 ],
             ],
         ]);
@@ -218,7 +215,7 @@ class API {
         $first_name = $request->get_param('first_name');
         $last_name  = $request->get_param('last_name');
         $email      = trim($request->get_param('applicant_email'));
-        $phone      = $request->get_param('phone');
+        $phone      = trim($request->get_param('phone') ?? '');
         $job_id     = $request->get_param('job_id');
 
         $confirm_email = trim($request->get_param('confirm_email'));
@@ -244,8 +241,14 @@ class API {
         $links  = Attachments::normalize_links($request->get_param('sample_urls'));
         $required_fields = $job->get_required_fields();
         $errors = Attachments::validate($files, $links, $required_fields);
-        if ($required_fields['phone'] && ($phone === null || $phone === '')) {
+        if ($required_fields['phone'] && $phone === '') {
             $errors['phone'] = 'Please enter your phone number.';
+        } elseif ($phone !== '') {
+            $phone = preg_replace('/[\s().-]/u', '', $phone);
+            if (!preg_match('/^\+?[0-9]{10,11}$/', $phone)) {
+                $errors['phone'] = 'Please enter a phone number with 10 or 11 digits.';
+            }
+            $phone = ltrim($phone, '+');
         }
         if ($errors) {
             return new \WP_Error(
