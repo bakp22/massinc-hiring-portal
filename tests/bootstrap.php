@@ -18,7 +18,7 @@ require_once $_tests_dir . '/includes/functions.php';
 
 function _minc_manually_load_plugin() {
     require dirname(__DIR__) . '/massinc-hiring-portal.php';
-    \MassINC\Database::create_tables();
+    \MassINC\Hiring\Database::create_tables();
 }
 tests_add_filter('muplugins_loaded', '_minc_manually_load_plugin');
 

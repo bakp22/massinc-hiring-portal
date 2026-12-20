@@ -1,8 +1,8 @@
 <?php
-use MassINC\Attachments;
-use MassINC\Models\Attachment;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
+use MassINC\Hiring\Attachments;
+use MassINC\Hiring\Models\Attachment;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
 
 /**
  * Covers attachments on POST /massinc/v1/applications and

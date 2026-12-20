@@ -1,6 +1,6 @@
 <?php
 /**
- * Standalone test runner for MassINC\Notifications (no wp-env required).
+ * Standalone test runner for MassINC\Hiring\Notifications (no wp-env required).
  *
  * Usage (Mock Mode - runs automated assertion suite):
  *   docker run --rm -v "${PWD}:/app" -w /app php:8.2-cli php tests/standalone/notifications.php
@@ -313,10 +313,10 @@ require_once MINC_HIRING_PATH . 'inc/Models/Candidate.php';
 require_once MINC_HIRING_PATH . 'inc/Models/Application.php';
 require_once MINC_HIRING_PATH . 'inc/notifications.php';
 
-use MassINC\Models\Application;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
-use MassINC\Notifications;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
+use MassINC\Hiring\Notifications;
 
 // ---------------------------------------------------------------------------
 // Check for --live mode

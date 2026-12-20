@@ -1,9 +1,9 @@
 <?php
-namespace MassINC;
+namespace MassINC\Hiring;
 
-use MassINC\Models\Application;
-use MassINC\Models\Candidate;
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Application;
+use MassINC\Hiring\Models\Candidate;
+use MassINC\Hiring\Models\Job;
 
 defined('ABSPATH') || exit;
 

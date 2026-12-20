@@ -4,7 +4,7 @@
  * dashboard ↔ candidate page, and keeping those links current when pages
  * are published or removed.
  */
-use MassINC\Models\Job;
+use MassINC\Hiring\Models\Job;
 
 class Test_Page_Navigation extends WP_UnitTestCase {
 
