@@ -135,7 +135,7 @@ function minc_hiring_admin_applications_page() {
     <?php
 }
 
-/** Links to private downloads stay behind the existing staff permission check. */
+/** Links to private previews and downloads stay behind the existing staff permission check. */
 function minc_hiring_admin_application_files(array $attachments) {
     if (!$attachments) {
         echo '<span>No files or links submitted.</span>';
@@ -148,23 +148,36 @@ function minc_hiring_admin_application_files(array $attachments) {
         Attachment::KIND_WRITING_SAMPLE => 'Writing sample',
         Attachment::KIND_LINK           => 'Link',
     ];
+    $nonce = wp_create_nonce('wp_rest');
     echo '<ul class="minc-application-files">';
     foreach ($attachments as $attachment) {
         $label = $labels[$attachment->get_kind()] ?? 'File';
         if ($attachment->is_link()) {
             $url = (string) $attachment->get('url');
-            $name = $url;
+            ?>
+            <li><strong><?php echo esc_html($label); ?>:</strong> <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($url); ?><span class="screen-reader-text"> (opens in a new tab)</span></a></li>
+            <?php
         } else {
-            $url = add_query_arg(
+            $attachment_id = $attachment->get_id();
+            $preview_url = add_query_arg(
                 '_wpnonce',
-                wp_create_nonce('wp_rest'),
-                rest_url('massinc/v1/attachments/' . $attachment->get_id() . '/download')
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/preview')
             );
-            $name = $attachment->get('original_name') ?: 'Download file';
+            $download_url = add_query_arg(
+                '_wpnonce',
+                $nonce,
+                rest_url('massinc/v1/attachments/' . $attachment_id . '/download')
+            );
+            $name = $attachment->get('original_name') ?: 'View file';
+            ?>
+            <li>
+                <strong><?php echo esc_html($label); ?>:</strong>
+                <a href="<?php echo esc_url($preview_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($name); ?><span class="screen-reader-text"> (preview in a new tab)</span></a>
+                (<a href="<?php echo esc_url($download_url); ?>">Download<span class="screen-reader-text"> <?php echo esc_html($name); ?></span></a>)
+            </li>
+            <?php
         }
-        ?>
-        <li><strong><?php echo esc_html($label); ?>:</strong> <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($name); ?><span class="screen-reader-text"> (opens in a new tab)</span></a></li>
-        <?php
     }
     echo '</ul>';
 }
