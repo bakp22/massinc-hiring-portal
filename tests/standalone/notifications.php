@@ -389,6 +389,11 @@ Notifications::init();
 echo "1. Environment Variable Configuration\n";
 assert_true(Notifications::get_api_key() === 're_test_key_from_env_12345', 'Reads RESEND_API_KEY from environment variable');
 assert_true(Notifications::get_from_email() === 'careers@massinc.org', 'Reads RESEND_FROM_EMAIL from environment variable');
+putenv('RESEND_FROM_EMAIL=');
+$_ENV['RESEND_FROM_EMAIL'] = '';
+assert_true(Notifications::get_from_email() === 'no-reply@hiring.massinc.org', 'Falls back to no-reply@hiring.massinc.org when RESEND_FROM_EMAIL is not set');
+putenv('RESEND_FROM_EMAIL=careers@massinc.org');
+$_ENV['RESEND_FROM_EMAIL'] = 'careers@massinc.org';
 assert_true(Notifications::get_staff_recipient_emails() === ['staff1@massinc.org', 'staff2@massinc.org'], 'Parses comma-separated MASSINC_STAFF_NOTIFICATION_EMAIL recipients');
 
 // 2. Application Submission Triggers (Candidate + Employer/Staff)
