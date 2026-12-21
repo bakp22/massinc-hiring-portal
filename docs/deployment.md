@@ -49,7 +49,7 @@ The plugin reads every setting from a PHP constant or an environment variable wi
 ```php
 // MassINC Hiring Portal
 define('RESEND_API_KEY', 're_xxxxxxxxxxxx');
-define('RESEND_FROM_EMAIL', 'no-reply@massinc.org');
+define('RESEND_FROM_EMAIL', 'no-reply@hiring.massinc.org');
 define('RESEND_FROM_NAME', 'MassINC Hiring Portal');
 define('MASSINC_STAFF_NOTIFICATION_EMAIL', 'hiring@massinc.org');
 
@@ -64,7 +64,7 @@ define('MASSINC_STAFF_NOTIFICATION_EMAIL', 'hiring@massinc.org');
 | Setting | Required? | What it does | If not set |
 |---|---|---|---|
 | `RESEND_API_KEY` | **Yes**, for email | Sends the "application received" emails | No emails are sent. Failures are logged and retried 3 times. |
-| `RESEND_FROM_EMAIL` | Recommended | Sender address. Must be on a domain verified in Resend. | The WordPress admin email is used |
+| `RESEND_FROM_EMAIL` | Recommended | Sender address. Must be on a domain verified in Resend. | `no-reply@hiring.massinc.org` |
 | `RESEND_FROM_NAME` | No | Sender name | The site title |
 | `MASSINC_STAFF_NOTIFICATION_EMAIL` | Recommended | Who gets "new applicant" emails. Separate several addresses with commas. | The list saved in **Hiring → Email Notifications** |
 | `MASSINC_TURNSTILE_SITE_KEY`, `MASSINC_TURNSTILE_SECRET_KEY` | No | Turns on Cloudflare Turnstile | Turnstile is off. The honeypot and rate limit still run. |
@@ -74,9 +74,9 @@ define('MASSINC_STAFF_NOTIFICATION_EMAIL', 'hiring@massinc.org');
 
 ## 5. Email (Resend)
 
-1. Create a Resend account and add MassINC's sending domain (e.g. `massinc.org`) under **Domains**. Add the DNS records Resend shows; the domain must show as verified.
+1. Create a Resend account and add MassINC's sending domain, `hiring.massinc.org`, under **Domains**. Add the DNS records Resend shows; the domain must show as verified.
 2. Create an API key under **API Keys** and put it in `RESEND_API_KEY`.
-3. Set `RESEND_FROM_EMAIL` to an address on that verified domain.
+3. Set `RESEND_FROM_EMAIL` to `no-reply@hiring.massinc.org` (the default if it isn't set), or another address on that verified domain.
 4. Check your Resend plan's sending limits. Each application sends 1 email to the applicant plus 1 per staff address. For example, with 2 staff addresses, 100 applications = 300 emails.
 
 Email templates (subject and body) can be edited without code in **Hiring → Email Notifications**, which also shows a log of sent and failed emails. More detail: [docs/email-notifications.md](email-notifications.md).

@@ -11,6 +11,7 @@ class Notifications {
     const OPTION_TEMPLATES   = 'minc_email_templates';
     const OPTION_STAFF_EMAIL = 'minc_staff_notification_email';
     const RESEND_ENDPOINT    = 'https://api.resend.com/emails';
+    const DEFAULT_FROM_EMAIL = 'no-reply@hiring.massinc.org';
     const MAX_ATTEMPTS       = 3;
     const CRON_RETRY_HOOK    = 'massinc_retry_failed_email';
 
@@ -568,7 +569,9 @@ class Notifications {
     }
 
     /**
-     * Resolve sender email address from environment variable or WordPress admin email fallback.
+     * Resolve the sender address: RESEND_FROM_EMAIL, or MassINC's sending
+     * address on the domain verified in Resend. (Not the WordPress admin
+     * email: Resend refuses senders outside a verified domain.)
      *
      * @return string
      */
@@ -577,8 +580,7 @@ class Notifications {
         if (!empty($env_from) && is_email($env_from)) {
             return $env_from;
         }
-        $admin_email = get_option('admin_email');
-        return is_email($admin_email) ? $admin_email : 'no-reply@massinc.org';
+        return self::DEFAULT_FROM_EMAIL;
     }
 
     /**

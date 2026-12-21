@@ -180,7 +180,7 @@ $upload_fields = [
         <h2 class="massinc-success-title">Application received</h2>
         <p class="massinc-success-lead">
             Thanks, <span data-confirm="first_name"></span>. We've emailed a copy of your application to
-            <span data-confirm="email"></span>. The MassInc team reviews applications on a rolling basis
+            <span data-confirm="email"></span>. The MassINC team reviews applications on a rolling basis
             and will be in touch within two weeks.
         </p>
         <dl class="massinc-success-summary">
