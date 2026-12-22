@@ -11,6 +11,7 @@ class Notifications {
     const OPTION_TEMPLATES   = 'minc_email_templates';
     const OPTION_STAFF_EMAIL = 'minc_staff_notification_email';
     const RESEND_ENDPOINT    = 'https://api.resend.com/emails';
+    const DEFAULT_FROM_EMAIL = 'no-reply@hiring.massinc.org';
     const MAX_ATTEMPTS       = 3;
     const CRON_RETRY_HOOK    = 'massinc_retry_failed_email';
 
@@ -230,7 +231,7 @@ class Notifications {
     }
 
     /**
-     * Dispatch a registered email trigger to a recipient with template variable interpolation.
+     * Dispatch a registered email trigger to a recipient using its configured template.
      *
      * @param string   $trigger_key
      * @param string   $recipient_email
@@ -251,16 +252,24 @@ class Notifications {
             return false;
         }
 
-        $subject   = self::interpolate($template['subject'], $variables);
-        $html_body = self::interpolate($template['body'], $variables);
+        $is_applicant_confirmation = $trigger_key === 'application_submitted_applicant';
+        $subject = $is_applicant_confirmation
+            ? 'Applicant confirmation (Resend template)'
+            : self::interpolate($template['subject'], $variables);
 
         $payload = [
-            'to_email'  => $recipient_email,
-            'to_name'   => sanitize_text_field($recipient_name),
-            'subject'   => $subject,
-            'html_body' => $html_body,
-            'variables' => $variables,
+            'to_email' => $recipient_email,
+            'to_name'  => sanitize_text_field($recipient_name),
+            'subject'  => $subject,
         ];
+
+        if ($is_applicant_confirmation) {
+            $payload['template_id']        = self::get_applicant_template_id();
+            $payload['template_variables'] = self::build_applicant_template_variables($variables);
+        } else {
+            $payload['html_body'] = self::interpolate($template['body'], $variables);
+            $payload['variables'] = $variables;
+        }
 
         $notification_id = self::create_notification_log(
             $trigger_key,
@@ -273,6 +282,22 @@ class Notifications {
         self::attempt_delivery($notification_id, $trigger_key, $payload);
 
         return $notification_id;
+    }
+
+    /**
+     * Build the fixed variable contract used by the Resend applicant template.
+     *
+     * @param array $context
+     * @return array<string, string>
+     */
+    private static function build_applicant_template_variables(array $context) {
+        return [
+            'APPLICANT_NAME'       => (string) ($context['applicant_name'] ?? 'Applicant'),
+            'APPLICANT_FIRST_NAME' => (string) ($context['first_name'] ?? ''),
+            'JOB_TITLE'            => (string) ($context['job_title'] ?? 'Open Position'),
+            'APPLICATION_ID'       => (string) ($context['application_id'] ?? ''),
+            'SUBMITTED_AT'         => (string) ($context['submitted_at'] ?? ''),
+        ];
     }
 
     /**
@@ -417,19 +442,37 @@ class Notifications {
         $from_email = self::get_from_email();
         $from_name  = self::get_from_name();
         $to_email   = $payload['to_email'] ?? '';
-        $subject    = $payload['subject'] ?? '';
-        $html_body  = $payload['html_body'] ?? '';
-
         $from_header = !empty($from_name) ? sprintf('%s <%s>', $from_name, $from_email) : $from_email;
-        $plain_text  = wp_strip_all_tags($html_body);
+        if (array_key_exists('template_id', $payload)) {
+            $template_id = trim((string) $payload['template_id']);
+            if ($template_id === '') {
+                return [
+                    'success' => false,
+                    'error'   => 'Missing RESEND_APPLICANT_TEMPLATE_ID environment variable.',
+                ];
+            }
 
-        $body = [
-            'from'    => $from_header,
-            'to'      => [$to_email],
-            'subject' => $subject,
-            'html'    => $html_body ?: '<p>' . esc_html($subject) . '</p>',
-            'text'    => $plain_text ?: $subject,
-        ];
+            $body = [
+                'from'     => $from_header,
+                'to'       => [$to_email],
+                'template' => [
+                    'id'        => $template_id,
+                    'variables' => $payload['template_variables'] ?? [],
+                ],
+            ];
+        } else {
+            $subject   = $payload['subject'] ?? '';
+            $html_body = $payload['html_body'] ?? '';
+            $plain_text = wp_strip_all_tags($html_body);
+
+            $body = [
+                'from'    => $from_header,
+                'to'      => [$to_email],
+                'subject' => $subject,
+                'html'    => $html_body ?: '<p>' . esc_html($subject) . '</p>',
+                'text'    => $plain_text ?: $subject,
+            ];
+        }
 
         $response = wp_remote_post(self::RESEND_ENDPOINT, [
             'timeout' => 15,
@@ -568,17 +611,22 @@ class Notifications {
     }
 
     /**
-     * Resolve sender email address from environment variable or WordPress admin email fallback.
+     * Resolve the published Resend template ID or alias for applicant confirmations.
+     *
+     * @return string
+     */
+    public static function get_applicant_template_id() {
+        return self::get_env('RESEND_APPLICANT_TEMPLATE_ID', 'application-confirmation');
+    }
+
+    /**
+     * Resolve sender email address from environment variable or the MassINC default.
      *
      * @return string
      */
     public static function get_from_email() {
         $env_from = self::get_env('RESEND_FROM_EMAIL', '');
-        if (!empty($env_from) && is_email($env_from)) {
-            return $env_from;
-        }
-        $admin_email = get_option('admin_email');
-        return is_email($admin_email) ? $admin_email : 'no-reply@massinc.org';
+        return is_email($env_from) ? $env_from : self::DEFAULT_FROM_EMAIL;
     }
 
     /**

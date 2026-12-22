@@ -377,10 +377,12 @@ echo "=== MassINC Hiring Portal: Email Notifications Test Suite (Resend) ===\n\n
 putenv('RESEND_API_KEY=re_test_key_from_env_12345');
 putenv('RESEND_FROM_EMAIL=careers@massinc.org');
 putenv('RESEND_FROM_NAME=MassINC Careers');
+putenv('RESEND_APPLICANT_TEMPLATE_ID=applicant-confirmation-v1');
 putenv('MASSINC_STAFF_NOTIFICATION_EMAIL=staff1@massinc.org, staff2@massinc.org');
 $_ENV['RESEND_API_KEY']                   = 're_test_key_from_env_12345';
 $_ENV['RESEND_FROM_EMAIL']                = 'careers@massinc.org';
 $_ENV['RESEND_FROM_NAME']                 = 'MassINC Careers';
+$_ENV['RESEND_APPLICANT_TEMPLATE_ID']     = 'applicant-confirmation-v1';
 $_ENV['MASSINC_STAFF_NOTIFICATION_EMAIL'] = 'staff1@massinc.org, staff2@massinc.org';
 
 Notifications::init();
@@ -389,7 +391,20 @@ Notifications::init();
 echo "1. Environment Variable Configuration\n";
 assert_true(Notifications::get_api_key() === 're_test_key_from_env_12345', 'Reads RESEND_API_KEY from environment variable');
 assert_true(Notifications::get_from_email() === 'careers@massinc.org', 'Reads RESEND_FROM_EMAIL from environment variable');
+assert_true(Notifications::get_applicant_template_id() === 'applicant-confirmation-v1', 'Reads applicant confirmation template ID from environment variable');
 assert_true(Notifications::get_staff_recipient_emails() === ['staff1@massinc.org', 'staff2@massinc.org'], 'Parses comma-separated MASSINC_STAFF_NOTIFICATION_EMAIL recipients');
+
+putenv('RESEND_APPLICANT_TEMPLATE_ID');
+unset($_ENV['RESEND_APPLICANT_TEMPLATE_ID']);
+assert_true(Notifications::get_applicant_template_id() === 'application-confirmation', 'Defaults to the supplied published template alias');
+putenv('RESEND_APPLICANT_TEMPLATE_ID=applicant-confirmation-v1');
+$_ENV['RESEND_APPLICANT_TEMPLATE_ID'] = 'applicant-confirmation-v1';
+
+putenv('RESEND_FROM_EMAIL');
+unset($_ENV['RESEND_FROM_EMAIL']);
+assert_true(Notifications::get_from_email() === 'no-reply@hiring.massinc.org', 'Defaults to the requested MassINC sender when no valid sender is configured');
+putenv('RESEND_FROM_EMAIL=careers@massinc.org');
+$_ENV['RESEND_FROM_EMAIL'] = 'careers@massinc.org';
 
 // 2. Application Submission Triggers (Candidate + Employer/Staff)
 echo "\n2. Automatic Emails on Application Submission\n";
@@ -431,12 +446,22 @@ assert_true(
     'Candidate confirmation email uses formatted Resend from header'
 );
 assert_true(
-    strpos($applicant_req['subject'] ?? '', 'Policy Research Intern') !== false,
-    'Candidate confirmation subject interpolates {{job_title}}'
+    ($applicant_req['template']['id'] ?? '') === 'applicant-confirmation-v1',
+    'Candidate confirmation uses the configured published Resend template'
 );
 assert_true(
-    strpos($applicant_req['html'] ?? '', 'Hi Jane,') !== false,
-    'Candidate confirmation HTML body interpolates {{first_name}}'
+    ($applicant_req['template']['variables'] ?? []) === [
+        'APPLICANT_NAME'       => 'Jane Doe',
+        'APPLICANT_FIRST_NAME' => 'Jane',
+        'JOB_TITLE'            => 'Policy Research Intern',
+        'APPLICATION_ID'       => (string) $application_id,
+        'SUBMITTED_AT'         => $GLOBALS['wpdb']->tables['wp_massinc_applications'][$application_id]['created_at'],
+    ],
+    'Candidate confirmation passes the documented Resend template variables'
+);
+assert_true(
+    !array_key_exists('html', $applicant_req) && !array_key_exists('text', $applicant_req),
+    'Candidate confirmation does not mix raw HTML or text with a Resend template'
 );
 assert_true(
     ($staff_req_1['to'][0] ?? '') === 'staff1@massinc.org' &&
@@ -452,13 +477,13 @@ assert_true(
     'Employer/staff notification HTML body states that candidate X has applied to position Y'
 );
 
-// 3. Editable Email Templates Without Code Changes
-echo "\n3. Editable Email Templates (No Code Changes Required)\n";
+// 3. Staff Email Templates Remain Editable
+echo "\n3. Staff Email Templates Remain Editable\n";
 Notifications::save_templates([
     'application_submitted_applicant' => [
         'enabled' => true,
-        'subject' => 'Custom Subject for {{applicant_name}} (#{{application_id}})',
-        'body'    => '<p>Custom body for {{job_title}}</p>',
+        'subject' => 'Ignored Local Subject',
+        'body'    => '<p>Ignored local body</p>',
     ],
     'application_submitted_staff' => [
         'enabled' => false, // disable staff trigger to verify toggle
@@ -477,12 +502,10 @@ Application::announce_submitted($app_id_2);
 assert_true(count($GLOBALS['http_requests']) === 1, 'Respects template enabled/disabled toggle saved in options');
 $custom_req = $GLOBALS['http_requests'][0]['body'];
 assert_true(
-    ($custom_req['subject'] ?? '') === "Custom Subject for Jane Doe (#{$app_id_2})",
-    'Uses updated template subject from wp_options without code changes'
-);
-assert_true(
-    ($custom_req['html'] ?? '') === '<p>Custom body for Policy Research Intern</p>',
-    'Uses updated template HTML body from wp_options without code changes'
+    ($custom_req['template']['id'] ?? '') === 'applicant-confirmation-v1' &&
+    !array_key_exists('html', $custom_req) &&
+    !array_key_exists('text', $custom_req),
+    'Applicant confirmation content remains controlled by the published Resend template'
 );
 
 // Restore default templates for retry tests
@@ -578,6 +601,28 @@ $custom_row = $GLOBALS['wpdb']->get_row("SELECT * FROM wp_massinc_notifications 
 assert_true(
     $custom_row && $custom_row->status === 'sent' && $custom_row->subject === 'Interview Invitation: Policy Research Intern',
     'Custom registered trigger dispatches and interpolates variables accurately'
+);
+
+// 7. Default Hosted Template Alias
+echo "\n7. Default Hosted Template Alias\n";
+putenv('RESEND_APPLICANT_TEMPLATE_ID');
+unset($_ENV['RESEND_APPLICANT_TEMPLATE_ID']);
+$GLOBALS['http_requests'] = [];
+$default_template_notification_id = Notifications::dispatch_trigger(
+    'application_submitted_applicant',
+    'jane.doe@example.org',
+    Notifications::build_application_context($app_id_3),
+    $app_id_3,
+    'Jane Doe'
+);
+$default_template_row = $GLOBALS['wpdb']->get_row("SELECT * FROM wp_massinc_notifications WHERE id = {$default_template_notification_id}");
+assert_true(
+    $default_template_row && $default_template_row->status === 'sent',
+    'Sends the applicant confirmation using the supplied alias when no override is configured'
+);
+assert_true(
+    ($GLOBALS['http_requests'][0]['body']['template']['id'] ?? '') === 'application-confirmation',
+    'Uses the configured default Resend template alias'
 );
 
 echo "\n=============================================================\n";
