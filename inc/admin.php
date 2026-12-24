@@ -222,6 +222,7 @@ function minc_hiring_admin_emails_page() {
     $triggers     = \MassINC\Hiring\Notifications::get_triggers();
     $logs         = \MassINC\Hiring\Notifications::get_recent_logs(50);
     $has_api_key  = \MassINC\Hiring\Notifications::get_api_key() !== '';
+    $applicant_template_id = \MassINC\Hiring\Notifications::get_applicant_template_id();
     $staff_option = (string) get_option(\MassINC\Hiring\Notifications::OPTION_STAFF_EMAIL, '');
     $env_staff    = \MassINC\Hiring\Notifications::get_env('MASSINC_STAFF_NOTIFICATION_EMAIL', '');
     ?>
@@ -243,14 +244,25 @@ function minc_hiring_admin_emails_page() {
                 <?php echo esc_html(\MassINC\Hiring\Notifications::get_from_name() . ' <' . \MassINC\Hiring\Notifications::get_from_email() . '>'); ?>
             </p>
             <p>
+                <strong>Applicant Resend Template (<code>RESEND_APPLICANT_TEMPLATE_ID</code>):</strong>
+                <?php if ($applicant_template_id !== ''): ?>
+                    <span style="color: #008a20; font-weight: 600;">Configured as <code><?php echo esc_html($applicant_template_id); ?></code></span>
+                <?php else: ?>
+                    <span style="color: #d63638; font-weight: 600;">No Resend template ID or alias is configured.</span>
+                <?php endif; ?>
+            </p>
+            <p>
                 <strong>Active Staff Recipients:</strong>
                 <code><?php echo esc_html(implode(', ', \MassINC\Hiring\Notifications::get_staff_recipient_emails())); ?></code>
             </p>
         </div>
 
-        <h2>Editable Email Templates</h2>
+        <h2>Email Notification Settings</h2>
         <p>
-            Edit email subjects and HTML bodies below without changing code. Available merge placeholders:
+            The applicant confirmation content and subject are managed by the published Resend template. Its required variables are:
+            <code>APPLICANT_NAME</code>, <code>APPLICANT_FIRST_NAME</code>, <code>JOB_TITLE</code>,
+            <code>APPLICATION_ID</code>, and <code>SUBMITTED_AT</code>.
+            Staff notification content remains editable below. Its available merge placeholders include:
             <code>{{applicant_name}}</code>, <code>{{first_name}}</code>, <code>{{last_name}}</code>,
             <code>{{candidate_email}}</code>, <code>{{candidate_phone}}</code>, <code>{{job_title}}</code>,
             <code>{{job_location}}</code>, <code>{{application_id}}</code>, <code>{{submitted_at}}</code>,
@@ -302,28 +314,32 @@ function minc_hiring_admin_emails_page() {
                         </label>
                     </p>
 
-                    <p>
-                        <label>
-                            <strong>Subject Line</strong><br>
-                            <input
-                                type="text"
-                                class="large-text"
-                                name="templates[<?php echo esc_attr($key); ?>][subject]"
-                                value="<?php echo esc_attr($trigger['subject']); ?>"
-                            >
-                        </label>
-                    </p>
+                    <?php if ($key === 'application_submitted_applicant'): ?>
+                        <p class="description">Edit this email's subject, content, and layout in Resend. The template must be published and use the variables listed above.</p>
+                    <?php else: ?>
+                        <p>
+                            <label>
+                                <strong>Subject Line</strong><br>
+                                <input
+                                    type="text"
+                                    class="large-text"
+                                    name="templates[<?php echo esc_attr($key); ?>][subject]"
+                                    value="<?php echo esc_attr($trigger['subject']); ?>"
+                                >
+                            </label>
+                        </p>
 
-                    <p>
-                        <label>
-                            <strong>Email Body (HTML)</strong><br>
-                            <textarea
-                                class="large-text code"
-                                rows="7"
-                                name="templates[<?php echo esc_attr($key); ?>][body]"
-                            ><?php echo esc_textarea($trigger['body']); ?></textarea>
-                        </label>
-                    </p>
+                        <p>
+                            <label>
+                                <strong>Email Body (HTML)</strong><br>
+                                <textarea
+                                    class="large-text code"
+                                    rows="7"
+                                    name="templates[<?php echo esc_attr($key); ?>][body]"
+                                ><?php echo esc_textarea($trigger['body']); ?></textarea>
+                            </label>
+                        </p>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
 

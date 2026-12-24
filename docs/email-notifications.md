@@ -4,14 +4,16 @@ The MassINC Hiring Portal sends transactional emails through the **Resend Emails
 
 By default, two email triggers fire automatically once a new application and all its attachments have been saved (`massinc_application_submitted`, fired by `Application::announce_submitted()` from the submission route; `Application::create()` on its own sends nothing):
 
-1. **`application_submitted_applicant`** — Confirmation email sent to the candidate upon completing their application.
-2. **`application_submitted_staff`** — Separate confirmation/update email sent to MassINC employers/hiring staff notifying them that `{{applicant_name}}` has applied to `{{job_title}}`.
+1. **`application_submitted_applicant`** — Confirmation email sent to the candidate through a published Resend template.
+2. **`application_submitted_staff`** — Separate email sent to MassINC employers/hiring staff using the locally editable template.
 
 ---
 
 ## 1. Setup & Environment Variables
 
-API keys and sender settings are loaded strictly from environment variables (or a local `.env` file during development) and are **never stored in source code**.
+The Resend API key and sender overrides are loaded from environment variables
+(or a local `.env` file during development) and are **never stored in source
+code**. The sender defaults to `no-reply@hiring.massinc.org`.
 
 Copy `.env.example` to `.env` in the plugin root (or configure your hosting environment / container variables):
 
@@ -23,6 +25,9 @@ RESEND_API_KEY=your_resend_api_key_here
 RESEND_FROM_EMAIL=no-reply@hiring.massinc.org
 RESEND_FROM_NAME="MassINC Hiring Portal"
 
+# Applicant template ID or alias (defaults to the supplied alias; override if needed)
+RESEND_APPLICANT_TEMPLATE_ID=application-confirmation
+
 # Optional: Comma-separated staff notification recipients (falls back to WP Admin setting or admin_email)
 MASSINC_STAFF_NOTIFICATION_EMAIL=hiring@massinc.org,hr@massinc.org
 ```
@@ -31,25 +36,37 @@ MASSINC_STAFF_NOTIFICATION_EMAIL=hiring@massinc.org,hr@massinc.org
 1. Log in to [Resend](https://resend.com/).
 2. Verify the sender domain `hiring.massinc.org` (the domain of `RESEND_FROM_EMAIL`) under **Domains**.
 3. Create an API key with sending access under **API Keys** and assign it to `RESEND_API_KEY`.
+4. Create and publish the applicant confirmation template, including its subject. Its alias should be `application-confirmation`; if you use a different ID or alias, set it in `RESEND_APPLICANT_TEMPLATE_ID`.
+5. Add these exact variables to the Resend template where needed:
+   - `APPLICANT_NAME` — applicant's full name
+   - `APPLICANT_FIRST_NAME` — applicant's first name
+   - `JOB_TITLE` — position title
+   - `APPLICATION_ID` — application reference
+   - `SUBMITTED_AT` — application submission date/time
+
+The applicant template's subject and content are managed in Resend. WordPress
+does not send an HTML/text body with this template request. If the template
+alias does not identify a published template, the delivery failure is
+recorded; the locally editable applicant email is not used as a fallback.
 
 ---
 
-## 2. Editing Email Templates Without Code Changes
+## 2. Editing the Staff Email Template Without Code Changes
 
-Email templates can be edited at any time without modifying PHP code via the WordPress Admin Template Editor:
+The staff notification template can be edited without modifying PHP code via
+the WordPress admin:
 
 1. Log in to WordPress Admin with a user that has the `manage_minc_hiring` capability (Administrators).
 2. Navigate to **Hiring → Email Notifications**.
-3. For each trigger, you can:
-   - Enable or disable the notification.
-   - Edit the **Subject Line** and **Email Body (HTML)** stored in `wp_options` (`minc_email_templates`).
-   - Use any of the supported merge placeholders:
-     - `{{applicant_name}}` — Full name of the candidate
-     - `{{first_name}}` / `{{last_name}}` — Candidate first or last name
-     - `{{candidate_email}}` / `{{candidate_phone}}` — Candidate contact details
-     - `{{job_title}}` / `{{job_location}}` / `{{employment_type}}` — Job details
-     - `{{application_id}}` / `{{submitted_at}}` / `{{status}}` — Application metadata
-     - `{{admin_applications_url}}` — Direct link to the WP Admin Applications page
+3. Enable or disable either notification.
+4. For the staff notification, edit the **Subject Line** and **Email Body (HTML)** stored in `wp_options` (`minc_email_templates`).
+5. Use supported staff-template merge placeholders:
+   - `{{applicant_name}}` — Full name of the candidate
+   - `{{first_name}}` / `{{last_name}}` — Candidate first or last name
+   - `{{candidate_email}}` / `{{candidate_phone}}` — Candidate contact details
+   - `{{job_title}}` / `{{job_location}}` / `{{employment_type}}` — Job details
+   - `{{application_id}}` / `{{submitted_at}}` / `{{status}}` — Application metadata
+   - `{{admin_applications_url}}` — Direct link to the WP Admin Applications page
 
 ---
 
@@ -127,7 +144,10 @@ docker run --rm -v "${PWD}:/app" -w /app php:8.2-cli php tests/standalone/notifi
 ```
 
 ### Live Resend Delivery Test
-Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in `.env`, then pass `--live` and `--to`:
+Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in `.env`, and confirm the sender
+domain and `application-confirmation` template are ready in Resend. Set
+`RESEND_APPLICANT_TEMPLATE_ID` only if you use a different ID or alias. Then
+pass `--live` and `--to` using a controlled test inbox:
 ```bash
 php tests/standalone/notifications.php --live --to=your-email@example.com
 ```
