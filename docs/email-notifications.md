@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` in the plugin root (or configure your hosting envi
 # Required: Resend API key
 RESEND_API_KEY=your_resend_api_key_here
 
-# Verified Resend sender identity
+# Optional: Verified Resend Sender Identity (defaults to no-reply@hiring.massinc.org)
 RESEND_FROM_EMAIL=no-reply@hiring.massinc.org
 RESEND_FROM_NAME="MassINC Hiring Portal"
 
@@ -34,7 +34,7 @@ MASSINC_STAFF_NOTIFICATION_EMAIL=hiring@massinc.org,hr@massinc.org
 
 ### Resend Account Checklist
 1. Log in to [Resend](https://resend.com/).
-2. Verify `hiring.massinc.org` under **Domains** and confirm the sender identity `no-reply@hiring.massinc.org` is available.
+2. Verify the sender domain `hiring.massinc.org` (the domain of `RESEND_FROM_EMAIL`) under **Domains**.
 3. Create an API key with sending access under **API Keys** and assign it to `RESEND_API_KEY`.
 4. Create and publish the applicant confirmation template, including its subject. Its alias should be `application-confirmation`; if you use a different ID or alias, set it in `RESEND_APPLICANT_TEMPLATE_ID`.
 5. Add these exact variables to the Resend template where needed:

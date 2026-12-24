@@ -620,13 +620,18 @@ class Notifications {
     }
 
     /**
-     * Resolve sender email address from environment variable or the MassINC default.
+     * Resolve the sender address: RESEND_FROM_EMAIL, or MassINC's sending
+     * address on the domain verified in Resend. (Not the WordPress admin
+     * email: Resend refuses senders outside a verified domain.)
      *
      * @return string
      */
     public static function get_from_email() {
         $env_from = self::get_env('RESEND_FROM_EMAIL', '');
-        return is_email($env_from) ? $env_from : self::DEFAULT_FROM_EMAIL;
+        if (!empty($env_from) && is_email($env_from)) {
+            return $env_from;
+        }
+        return self::DEFAULT_FROM_EMAIL;
     }
 
     /**

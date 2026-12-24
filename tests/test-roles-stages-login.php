@@ -278,7 +278,7 @@ class Test_Roles_Stages_Login extends WP_UnitTestCase {
         $this->assertStringContainsString('Staff sign in', $html);
         $this->assertStringContainsString('Staff username', $html);
         $this->assertStringContainsString('name="massinc_login_type" value="staff"', $html);
-        $this->assertStringContainsString('shared MassInc WordPress account', $html);
+        $this->assertStringContainsString('shared MassINC WordPress account', $html);
     }
 
     public function test_the_admin_tab_asks_for_an_email() {
